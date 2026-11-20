@@ -38,10 +38,45 @@ export const GA4_ID = (process.env.GA4_ID || '').trim();
  */
 export const ADSENSE_ID = (process.env.ADSENSE_ID || '').trim();
 
+/**
+ * One ad unit id per slot label the pages use.
+ *
+ * A manual AdSense unit needs two attributes, not one: `data-ad-client` names
+ * the account and `data-ad-slot` names the unit inside it. Google's loader
+ * fills an `<ins>` only when both are present. With the client alone it
+ * reports "No slot size for availableWidth" to the console and leaves the box
+ * empty — which looks identical to an approved account with nothing sold, so
+ * it is the kind of mistake that survives for months. The ids are therefore
+ * required alongside ADSENSE_ID rather than optional, and the build refuses a
+ * half-configured account in either direction.
+ */
+export const ADSENSE_SLOTS = Object.freeze({
+  mid: (process.env.ADSENSE_SLOT_MID || '').trim(),
+  end: (process.env.ADSENSE_SLOT_END || '').trim(),
+});
+
 const ADSENSE_ID_RE = /^ca-pub-\d{16}$/;
 
 if (ADSENSE_ID && !ADSENSE_ID_RE.test(ADSENSE_ID)) {
   throw new Error(`ADSENSE_ID "${ADSENSE_ID}" is not a valid publisher id (expected ca-pub- followed by 16 digits).`);
+}
+
+// Checked in both directions, like the publisher id itself, so neither half of
+// an ad unit can ship without the other.
+for (const [label, unit] of Object.entries(ADSENSE_SLOTS)) {
+  const envName = `ADSENSE_SLOT_${label.toUpperCase()}`;
+  if (ADSENSE_ID && !unit) {
+    throw new Error(
+      `${envName} is unset but ADSENSE_ID is set. Create the "${label}" display unit in `
+      + 'AdSense and set its ten-digit id; without it that slot renders an empty box.',
+    );
+  }
+  if (!ADSENSE_ID && unit) {
+    throw new Error(`${envName} is set with no ADSENSE_ID. Set both, or neither.`);
+  }
+  if (unit && !/^\d{10}$/.test(unit)) {
+    throw new Error(`${envName} "${unit}" is not an ad unit id (expected ten digits).`);
+  }
 }
 
 const GA4_ID_RE = /^G-[A-Z0-9]{6,}$/;

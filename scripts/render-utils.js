@@ -11,6 +11,7 @@ import {
   SITE_URL,
   GA4_ID,
   ADSENSE_ID,
+  ADSENSE_SLOTS,
   OG_IMAGE_PATH,
   BUILD_YEAR,
   absoluteUrl,
@@ -255,9 +256,14 @@ export function adsenseSnippet(assetPrefix) {
  */
 export function adSlot(label) {
   if (!ADSENSE_ID) return '';
+  // Both attributes, or none at all. An `<ins>` carrying a client id and no
+  // unit id is the one shape AdSense accepts onto the page and then never
+  // fills, so a missing id fails the build rather than shipping a blank box.
+  const unit = ADSENSE_SLOTS[label];
+  if (!unit) throw new Error('adSlot("' + label + '") has no ad unit id in ADSENSE_SLOTS.');
   return [
-    `      <aside class="ad-slot" data-ad-slot="${label}" aria-label="Advertisement">`,
-    `        <ins class="adsbygoogle" style="display:block" data-ad-client="${ADSENSE_ID}" data-ad-format="auto" data-full-width-responsive="true"></ins>`,
+    `      <aside class="ad-slot" data-ad-placement="${label}" aria-label="Advertisement">`,
+    `        <ins class="adsbygoogle" style="display:block" data-ad-client="${ADSENSE_ID}" data-ad-slot="${unit}" data-ad-format="auto" data-full-width-responsive="true"></ins>`,
     '      </aside>',
   ].join('\n');
 }

@@ -17,7 +17,8 @@
     "watch:css": "tailwindcss -i src/input.css -o assets/css/app.css --watch",
     "serve": "node scripts/serve.js",
     "dev": "npm run build && npm run serve",
-    "check": "node scripts/check.js",
+    "check": "node scripts/check.js && node scripts/check-ads.js",
+    "check:ads": "node scripts/check-ads.js",
     "test": "node scripts/test.js",
     "clean": "node scripts/clean.js"
   },

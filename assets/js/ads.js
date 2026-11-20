@@ -32,7 +32,7 @@ function fillSlots() {
   // failure — window.adsbygoogle never appears. Collapse the reserved space
   // rather than leaving a labelled empty box on the page.
   if (!window.adsbygoogle) {
-    for (const slot of slots) slot.closest('[data-ad-slot]')?.setAttribute('hidden', '');
+    for (const slot of slots) slot.closest('[data-ad-placement]')?.setAttribute('hidden', '');
     return;
   }
 
@@ -43,7 +43,7 @@ function fillSlots() {
     } catch {
       // A push can throw if the slot has no width yet (display:none ancestor).
       // One dead slot must not stop the rest of the page working.
-      slot.closest('[data-ad-slot]')?.setAttribute('hidden', '');
+      slot.closest('[data-ad-placement]')?.setAttribute('hidden', '');
     }
   }
 }
