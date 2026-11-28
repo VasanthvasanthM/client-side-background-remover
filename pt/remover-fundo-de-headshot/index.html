@@ -137,20 +137,19 @@
       <h1 id="content" class="mt-4 text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">Remover o fundo de uma foto de rosto</h1>
 
       <div class="card card-pad mt-6 flex flex-wrap items-center gap-3">
-        <a class="btn-primary" href="../?mode=auto" data-track="landing_cta">Abrir a ferramenta</a>
+        <a class="btn-primary" href="../?mode=ai&model=portrait" data-track="landing_cta">Abrir a ferramenta</a>
         <p class="hint">Grátis, sem cadastro, e sua imagem nunca sai do seu aparelho.</p>
       </div>
 
       <div class="prose-block mt-6">
-        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Um retrato contra um fundo de estúdio recorta bem. Um feito dentro de um cômodo, não, e nenhum ajuste de controle muda isso.</p>
+        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Um retrato sobre fundo de estúdio recorta bem por cor. Um feito numa sala real precisa de um modelo que saiba o que é uma pessoa — é isso que o modo IA, com o modelo Pessoas, faz aqui.</p>
         <h2 class="mt-10 text-xl font-bold">Por que estes ajustes</h2>
-        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Modo automático com tolerância um pouco mais baixa que o normal, porque tons de pele e um fundo cinza-claro estão mais próximos do que parecem. A descontaminação fica ligada para evitar uma borda cinza em volta do cabelo.</p>
+        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Modo IA com o modelo Pessoas. Ele recorta a pessoa em vez de comparar o fundo, por isso um escritório, uma cozinha ou uma estante atrás não fazem diferença. A descontaminação continua ligada para evitar uma borda do fundo antigo no cabelo.</p>
         <div class="card mt-4">
           <p class="text-sm font-bold">Ajustes para começar</p>
           <dl class="mt-3 grid gap-2 sm:grid-cols-2">
-            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Como encontrar o fundo</dt><dd class="font-mono text-sm font-semibold tabular-nums">Automático</dd></div>
-            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Tolerância</dt><dd class="font-mono text-sm font-semibold tabular-nums">30</dd></div>
-            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Só a área ligada às bordas</dt><dd class="font-mono text-sm font-semibold tabular-nums">Ligado</dd></div>
+            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Como encontrar o fundo</dt><dd class="font-mono text-sm font-semibold tabular-nums">IA</dd></div>
+            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Qual modelo</dt><dd class="font-mono text-sm font-semibold tabular-nums">Pessoas</dd></div>
             <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Tipo de arquivo</dt><dd class="font-mono text-sm font-semibold tabular-nums">PNG — transparente, sem perdas</dd></div>
           </dl>
         </div>
@@ -162,7 +161,7 @@
           <li class="flex gap-2.5 text-ink-700 dark:text-ink-300"><span aria-hidden="true" class="mt-1.5 h-1.5 w-1.5 flex-none rounded-full bg-cut-500"></span><span>Escolha transparente ou uma cor sólida, e baixe.</span></li>
         </ul>
         <h2 class="mt-10 text-xl font-bold">O que observar</h2>
-        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Cabelo é o limite da comparação por cor. Fios soltos contra um fundo liso saem aceitáveis; uma cabeleira fina contra uma parede texturizada, não. Esse caso precisa de rede neural, não de comparação de cores.</p>
+        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">O cabelo é onde os dois motores mais diferem. O modelo Pessoas devolve uma borda suave, por isso os fios finos sobrevivem em vez de serem cortados a direito. Num fundo de estúdio liso, os modos de cor ainda dão uma borda mais nítida e não custam nenhum download.</p>
         <h2 class="mt-10 text-xl font-bold">Perguntas frequentes</h2>
         <div class="mt-3 space-y-2">
           <details class="card">

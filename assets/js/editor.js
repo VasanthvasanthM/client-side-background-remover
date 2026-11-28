@@ -212,8 +212,8 @@ export class Editor {
    * Resolves once the weights are on disk and the session is built, so
    * the caller can report a real "ready" rather than guessing.
    */
-  async warmup() {
-    return this.#post({ type: 'warmup' });
+  async warmup(modelId) {
+    return this.#post({ type: 'warmup', modelId });
   }
 
   /** Forget the image entirely, including inside the worker. */

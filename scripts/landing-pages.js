@@ -169,12 +169,36 @@ export const FORMATS = Object.freeze([
   { id: 'ico', label: 'ICO', alpha: true, lossy: false },
 ]);
 
-/** Subjects people actually cut out, with the settings that suit each. */
+/**
+ * Subjects people actually cut out, with the settings that suit each.
+ *
+ * The `mode` here is what the page's button hands the app, and it is chosen
+ * from the subject rather than from what is cheapest to run.
+ *
+ * A photograph of a person in a room has no uniform border to read, so the
+ * colour modes cannot do anything useful with it however the tolerance is
+ * set — which is why every page about a photographed subject now opens in
+ * `ai`, with the model that matches the subject:
+ *
+ * - `portrait` where the subject is certainly a person. MODNet mattes people.
+ * - `general` where it is an object, or where it could be either. U^2-Net
+ *   finds whatever stands out; MODNet would return an empty cut-out, there
+ *   being no person to find, so anything ambiguous takes `general`.
+ *
+ * The marketplace pages stay on `auto` deliberately. They are about reaching
+ * the pure white those platforms require, starting from the plain sweep their
+ * own copy describes, and colour matching is both crisper and instant there.
+ *
+ * Flat artwork — logos, signatures, screenshots, line drawings — stays on the
+ * colour modes, which give a crisper edge on a plain background and cost no
+ * download at all. `tolerance` and `contiguous` only mean something there, so
+ * the AI entries carry a `model` instead and the page prints that.
+ */
 export const USE_CASES = Object.freeze([
   { id: 'logo', mode: 'color', tolerance: 24, contiguous: false },
   { id: 'signature', mode: 'color', tolerance: 34, contiguous: false },
-  { id: 'product-photo', mode: 'auto', tolerance: 32, contiguous: true },
-  { id: 'headshot', mode: 'auto', tolerance: 30, contiguous: true },
+  { id: 'product-photo', mode: 'ai', model: 'general' },
+  { id: 'headshot', mode: 'ai', model: 'portrait' },
   { id: 'screenshot', mode: 'color', tolerance: 16, contiguous: false },
   { id: 'sticker', mode: 'auto', tolerance: 34, contiguous: true },
   { id: 'stamp', mode: 'color', tolerance: 30, contiguous: false },
@@ -182,12 +206,15 @@ export const USE_CASES = Object.freeze([
   { id: 'drawing', mode: 'color', tolerance: 30, contiguous: false },
   { id: 'sketch', mode: 'color', tolerance: 34, contiguous: false },
   { id: 'scanned-document', mode: 'auto', tolerance: 30, contiguous: true },
-  { id: 'passport-photo', mode: 'auto', tolerance: 28, contiguous: true },
-  { id: 'profile-picture', mode: 'auto', tolerance: 32, contiguous: true },
+  { id: 'passport-photo', mode: 'ai', model: 'portrait' },
+  { id: 'profile-picture', mode: 'ai', model: 'portrait' },
   { id: 'ebay-listing', mode: 'auto', tolerance: 32, contiguous: true },
   { id: 'amazon-product', mode: 'auto', tolerance: 30, contiguous: true },
   { id: 'etsy-listing', mode: 'auto', tolerance: 32, contiguous: true },
-  { id: 'thumbnail', mode: 'auto', tolerance: 34, contiguous: true },
+  // A thumbnail subject may be a person or an object, so it takes the model
+  // that handles both rather than the specialist that empties the frame when
+  // there is no person in it.
+  { id: 'thumbnail', mode: 'ai', model: 'general' },
   { id: 'tshirt-design', mode: 'color', tolerance: 26, contiguous: false },
   { id: 'clipart', mode: 'color', tolerance: 22, contiguous: false },
   { id: 'icon', mode: 'color', tolerance: 18, contiguous: false },

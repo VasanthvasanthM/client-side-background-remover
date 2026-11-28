@@ -13,6 +13,10 @@
 
 import { parseHex } from './color.js';
 import { DEFAULT_SETTINGS } from './engine.js';
+// Metadata only -- ai-models.js is plain data and pulls in neither the ONNX
+// runtime nor ai.js, so importing it here keeps the default page load free of
+// anything machine-learning.
+import { AI_MODELS, DEFAULT_MODEL } from './ai-models.js';
 
 const STORAGE_KEY = 'csbr.state.v1';
 const SCHEMA_VERSION = 1;
@@ -53,6 +57,15 @@ export const DEFAULTS = Object.freeze({
    */
   aiAccepted: false,
 
+  /**
+   * Which AI model to run: 'portrait' or 'general'.
+   *
+   * Persisted because it is a property of the kind of pictures this visitor
+   * cuts out, not of one image. Someone who came here for headshots wants the
+   * portrait model next time too.
+   */
+  aiModel: DEFAULT_MODEL,
+
   // Brush
   brushSize: 24,
   brushHardness: 70,
@@ -91,6 +104,7 @@ const VALIDATORS = {
   exportQuality: (v) => Number.isFinite(v) && v >= 40 && v <= 100,
 
   aiAccepted: isBool,
+  aiModel: (v) => Object.hasOwn(AI_MODELS, v),
   brushSize: (v) => Number.isFinite(v) && v >= 2 && v <= 200,
   brushHardness: isPercent,
   brushErase: isBool,
@@ -202,6 +216,7 @@ class Store {
   engineSettings(pickedColor) {
     return {
       mode: this.state.mode,
+      aiModel: this.state.aiModel,
       tolerance: this.state.tolerance,
       softness: this.state.softness,
       contiguous: this.state.contiguous,

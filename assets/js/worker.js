@@ -35,6 +35,7 @@ let cachedMeta = null;
  */
 let aiMask = null;
 let aiScope = '';
+let aiModel = '';
 
 /**
  * Settings that change the mask, as a cache key.
@@ -51,6 +52,7 @@ let aiScope = '';
 function maskKey(settings, strokeRevision) {
   return JSON.stringify([
     settings.mode,
+    settings.aiModel,
     settings.tolerance,
     settings.softness,
     settings.contiguous,
@@ -87,6 +89,7 @@ self.onmessage = async (event) => {
         cachedKey = '';
         aiMask = null;
         aiScope = '';
+        aiModel = '';
         break;
       default:
         self.postMessage({ type: 'error', token, message: `unknown message "${type}"` });
@@ -108,6 +111,7 @@ function handleLoad({ scope, rgba, width, height, token }) {
   if (aiScope === scope) {
     aiMask = null;
     aiScope = '';
+    aiModel = '';
   }
   self.postMessage({ type: 'loaded', scope, token, width, height });
 }
@@ -119,17 +123,27 @@ function handleLoad({ scope, rgba, width, height, token }) {
  * Progress is forwarded to the page as it downloads, because the first run
  * fetches several megabytes and a silent multi-second wait reads as a hang.
  */
-async function ensureAiMask(scope, image, token) {
-  if (aiMask && aiScope === scope) return aiMask;
+async function ensureAiMask(scope, image, token, modelId) {
+  // The model is part of the identity of the cached mask. Without that, asking
+  // for the portrait model after the general one returned whatever was already
+  // in hand -- a silent no-op where the user had just chosen a different model.
+  if (aiMask && aiScope === scope && aiModel === modelId) return aiMask;
 
   const { segment } = await import('./ai.js');
-  self.postMessage({ type: 'progress', token, stage: 'running' });
+  self.postMessage({ type: 'progress', token, stage: 'running', model: modelId });
 
-  aiMask = await segment(image.rgba, image.width, image.height, (progress) => {
-    self.postMessage({ type: 'progress', token, stage: 'model', ...progress });
-  });
-  self.postMessage({ type: 'progress', token, stage: 'done' });
+  aiMask = await segment(
+    image.rgba,
+    image.width,
+    image.height,
+    (progress) => {
+      self.postMessage({ type: 'progress', token, stage: 'model', ...progress });
+    },
+    modelId,
+  );
+  self.postMessage({ type: 'progress', token, stage: 'done', model: modelId });
   aiScope = scope;
+  aiModel = modelId;
   return aiMask;
 }
 
@@ -142,12 +156,12 @@ async function ensureAiMask(scope, image, token) {
  * Fetching on its own terms means the consent button always does what it
  * says, and the weights are ready before the first image arrives.
  */
-async function handleWarmup({ token }) {
+async function handleWarmup({ token, modelId }) {
   const { loadSession } = await import('./ai.js');
-  await loadSession((progress) => {
+  await loadSession(modelId, (progress) => {
     self.postMessage({ type: 'progress', token, stage: 'model', ...progress });
   });
-  self.postMessage({ type: 'warmup', token, ready: true });
+  self.postMessage({ type: 'warmup', token, ready: true, model: modelId });
 }
 
 async function handlePreview({ token, settings, strokes = [], strokeRevision = 0 }) {
@@ -163,7 +177,7 @@ async function handlePreview({ token, settings, strokes = [], strokeRevision = 0
       settings.mode === 'ai'
         ? refineExternalMask(
             image.rgba,
-            (await ensureAiMask('preview', image, token)).slice(),
+            (await ensureAiMask('preview', image, token, settings.aiModel)).slice(),
             image.width,
             image.height,
             settings,
@@ -219,7 +233,7 @@ async function handleExport({ token, settings, strokes = [] }) {
     settings.mode === 'ai'
       ? refineExternalMask(
           image.rgba,
-          (await ensureAiMask('full', image, token)).slice(),
+          (await ensureAiMask('full', image, token, settings.aiModel)).slice(),
           image.width,
           image.height,
           settings,

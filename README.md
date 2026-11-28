@@ -20,7 +20,7 @@ to Cloudflare Pages for nothing.
 | **Automatic** | Detects the backdrop from a ring of border pixels and removes everything connected to the edges that matches it |
 | **By colour** | Eyedropper one colour and remove it — either only where it touches the edges, or everywhere, which is what clears the gaps inside letters |
 | **Green screen** | Keys on hue, so a lit screen and its shadows go together, with saturation and brightness floors that protect dark hair and grey clothing |
-| **AI** *(opt-in)* | Finds the subject instead of matching colours, so it handles cluttered backgrounds and rooms. One-time 7.6 MB download, then offline |
+| **AI** *(opt-in)* | Finds the subject instead of matching colours, so it handles cluttered backgrounds and rooms. Two models — **People** (MODNet, 6.32 MiB) and **Objects** (U²-Net, 4.36 MiB) — downloaded once each, then offline |
 | **Brush** | Paint away what the automatic pass missed, or paint back what it took. A ring follows the pointer at the brush's real on-screen size |
 
 Zoom with the buttons, Ctrl/Cmd + wheel, or `0` / `1` / `+` / `-`; drag to pan
@@ -42,17 +42,37 @@ signatures, screenshots, scanned pages, green screens — and poor on a subject
 photographed in a room. When the border is several unrelated colours the page
 says the cut will be rough rather than silently producing a bad one.
 
-**AI mode** covers exactly that gap. It runs U²-Net in WebAssembly and finds
-the subject, so a cluttered background is no obstacle. It is opt-in because it
-costs a one-time 7.6 MB download; after that it is cached and works offline.
+**AI mode** covers exactly that gap, with two models in WebAssembly:
+
+| Model | Network | Size | For |
+| --- | --- | --- | --- |
+| **People** | MODNet (int8) | 6.32 MiB | Humans. Trained to *matte* a person, so it returns a soft alpha and hair comes out as hair. Input is aspect-preserving, short edge 512 |
+| **Objects** | U²-Net (u2netp) | 4.36 MiB | Everything else. Salient-object detection — it finds whatever stands out, with no notion of people. Fixed 320×320 input, letterboxed |
+
+They are **not interchangeable**, and the failure is silent rather than merely
+worse. Measured on the sample set, the People model keeps **0.1%** of a product
+photo: with no human in the frame it returns an empty matte and the product
+disappears. So the page picks the model from the subject rather than leaving it
+to chance, and the picker says which is which. Anything ambiguous gets
+**Objects**, which cannot fail that way.
 
 Neither mode uploads anything. In AI mode **the model travels to the browser;
-the image still never leaves it.** Both files are served from this origin, so
+the image still never leaves it.** Every file is served from this origin, so
 enabling AI makes no third-party request either.
 
-The trade runs both ways: the model knows *what* a subject is, but draws its
-boundary on a 320-pixel grid that is then scaled up. On a clean backdrop the
-colour modes still give a crisper edge.
+The trade still runs both ways: a model knows *what* a subject is, but draws
+its boundary on a smaller grid that is then scaled up. On a clean backdrop the
+colour modes still give a crisper edge and cost no download at all.
+
+#### Why not BiRefNet-Lite
+
+It is the usual answer to "one model for everything", and it does not fit this
+architecture. Its 54M parameters put the int8 floor near 54 MB against
+Cloudflare Pages' **25 MiB per-file limit**, and no published int8 build
+exists — the smallest real files are 213 MiB (fp32) and 109 MiB (fp16).
+Chunking around the file cap would still leave a ~54 MB download running on one
+WebAssembly thread. `assets/js/ai-models.js` takes a third entry the day that
+arithmetic changes.
 
 ### The parts most tools get wrong
 
@@ -147,7 +167,8 @@ assets/js/      color.js      sRGB, linear light, CIE L*a*b*, HSV — pure
                 app.js        control wiring
                 store.js      validated localStorage, settings only
                 ai.js         optional segmentation, lazily imported
-assets/model/   u2netp.onnx   U²-Net small, Apache-2.0, 4.36 MB
+assets/model/   modnet-portrait-int8.onnx   MODNet int8, Apache-2.0, 6.32 MiB
+assets/model/   u2netp.onnx                 U²-Net small, Apache-2.0, 4.36 MiB
 assets/samples/ four worked examples, one per mode, 75 KB total
 assets/vendor/  ort/          ONNX Runtime Web, MIT, WASM runtime
 assets/i18n/    seven dictionaries, 397 keys each

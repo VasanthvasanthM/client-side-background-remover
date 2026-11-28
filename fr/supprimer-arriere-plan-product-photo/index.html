@@ -137,20 +137,19 @@
       <h1 id="content" class="mt-4 text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">Supprimer l&#39;arrière-plan de une photo de produit</h1>
 
       <div class="card card-pad mt-6 flex flex-wrap items-center gap-3">
-        <a class="btn-primary" href="../?mode=auto" data-track="landing_cta">Ouvrir l&#39;outil</a>
+        <a class="btn-primary" href="../?mode=ai&model=general" data-track="landing_cta">Ouvrir l&#39;outil</a>
         <p class="hint">Gratuit, sans inscription, et votre image ne quitte jamais votre appareil.</p>
       </div>
 
       <div class="prose-block mt-6">
-        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Une photo de produit sur un cyclorama ou une feuille de papier est ce que cet outil réussit le mieux. Le fond est volontairement uni, c&#39;est-à-dire exactement la condition dont la comparaison de couleurs a besoin.</p>
+        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Une photo de produit sur un fond continu ou une feuille de papier se détoure proprement par la couleur. Une photo prise sur une table, un sol ou un plan de travail non, et c’est pour ce cas que le mode IA existe.</p>
         <h2 class="mt-10 text-xl font-bold">Pourquoi ces réglages</h2>
-        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Le mode automatique lit le fond depuis le pourtour, et la tolérance par défaut couvre l&#39;ombrage naturel d&#39;un cyclorama. La connexité reste activée pour préserver les reflets à l&#39;intérieur du produit.</p>
+        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Mode IA avec le modèle Objets, qui trouve le produit au lieu de lire la bordure : une surface encombrée derrière cesse donc de compter. Sur un fond vraiment uni, le mode Automatique donne encore un bord plus net, sans aucun téléchargement.</p>
         <div class="card mt-4">
           <p class="text-sm font-bold">Réglages de départ</p>
           <dl class="mt-3 grid gap-2 sm:grid-cols-2">
-            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Comment trouver l&#39;arrière-plan</dt><dd class="font-mono text-sm font-semibold tabular-nums">Automatique</dd></div>
-            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Tolérance</dt><dd class="font-mono text-sm font-semibold tabular-nums">32</dd></div>
-            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Seulement la zone reliée aux bords</dt><dd class="font-mono text-sm font-semibold tabular-nums">Activé</dd></div>
+            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Comment trouver l&#39;arrière-plan</dt><dd class="font-mono text-sm font-semibold tabular-nums">IA</dd></div>
+            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Quel modèle</dt><dd class="font-mono text-sm font-semibold tabular-nums">Objets</dd></div>
             <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Type de fichier</dt><dd class="font-mono text-sm font-semibold tabular-nums">PNG — transparent, sans perte</dd></div>
           </dl>
         </div>
@@ -162,7 +161,7 @@
           <li class="flex gap-2.5 text-ink-700 dark:text-ink-300"><span aria-hidden="true" class="mt-1.5 h-1.5 w-1.5 flex-none rounded-full bg-cut-500"></span><span>Choisissez transparent ou une couleur unie, puis téléchargez.</span></li>
         </ul>
         <h2 class="mt-10 text-xl font-bold">Les pièges à éviter</h2>
-        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">L&#39;ombre de contact. Pour l&#39;algorithme, l&#39;ombre sous un produit fait partie du fond ; pour vous, elle fait partie de la photo. Décidez avant d&#39;exporter, et ramenez-la au pinceau si le produit a l&#39;air de flotter.</p>
+        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">L’ombre de contact. L’ombre sous un produit fait partie du fond pour l’algorithme et de la photographie pour vous — décidez laquelle vous voulez avant d’exporter, et repeignez-la si le produit semble flotter.</p>
         <h2 class="mt-10 text-xl font-bold">Questions fréquentes</h2>
         <div class="mt-3 space-y-2">
           <details class="card">

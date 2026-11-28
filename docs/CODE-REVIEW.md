@@ -29,9 +29,22 @@ But honesty is not a substitute for working. A background remover that fails
 on a photograph taken indoors fails at the job most people arrive with, and no
 amount of well-worded warning changes that. So there is now a second engine.
 
-**AI mode** runs U²-Net (small variant, Apache-2.0, 4.36 MB) through ONNX
-Runtime Web (MIT, 13.58 MB of WebAssembly) — about 7.6 MB over the wire once
-compressed. It is:
+**AI mode** runs one of two models through ONNX Runtime Web (MIT, 13.58 MB of
+WebAssembly, shared by both):
+
+| Model | Network | Size | Subject |
+| --- | --- | --- | --- |
+| `portrait` | MODNet, int8 | 6.32 MiB | Humans; returns a soft alpha, so hair mattes rather than cuts |
+| `general` | U²-Net (u2netp) | 4.36 MiB | Everything else; salient-object detection |
+
+Two models rather than one because neither can do the other's job, and the
+wrong one fails *silently*: measured on the sample set, MODNet keeps 0.1% of a
+product photo — with no human in the frame it returns an empty matte. Routing
+by subject is therefore a correctness requirement, not a quality preference,
+which is why `USE_CASES` names the model and `check.js` refuses an AI page that
+does not. Anything ambiguous takes `general`, which cannot fail that way.
+
+The whole thing is:
 
 - **opt-in**, behind an explicit consent prompt stating the size
 - **lazily imported**, so a visitor who never enables it downloads nothing;
@@ -56,9 +69,22 @@ analytics snippet for anyone who enables it. A one-shot 320×320 forward pass
 takes roughly two seconds on one thread, which is an acceptable price for not
 reshaping the whole site's headers around an optional feature.
 
-The two engines are complementary rather than ranked. The model knows *what* a
-subject is; it draws the boundary on a 320-pixel grid that is then scaled up.
-On a clean backdrop the colour modes still give a crisper edge.
+The two engines are complementary rather than ranked. A model knows *what* a
+subject is; it draws the boundary on a smaller grid that is then scaled up. On
+a clean backdrop the colour modes still give a crisper edge, and cost nothing
+to download.
+
+`u2netp`'s graph is hard-wired to a 320×320 square, so its input is
+**letterboxed** rather than stretched. Stretching was what made its masks read
+as a blob on a tall photo: the network was being shown a person squashed to
+half their height, which is not a thing it has ever been trained on. MODNet is
+fully convolutional and simply keeps the aspect ratio, short edge at 512.
+
+**BiRefNet-Lite does not fit here.** 54M parameters put the int8 floor near
+54 MB against Cloudflare Pages' 25 MiB per-file cap, no published int8 build
+exists (213 MiB fp32 / 109 MiB fp16), and chunking around the cap would still
+leave a ~54 MB download on one WebAssembly thread. `ai-models.js` takes a third
+entry the day that changes.
 
 ---
 

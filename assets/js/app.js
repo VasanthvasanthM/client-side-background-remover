@@ -11,6 +11,8 @@ import { initChrome } from './chrome.js';
 import { t, applyTranslations, formatBytes, formatDimensions } from './i18n.js';
 import { Editor, ACCEPTED_TYPES } from './editor.js';
 import { parseHex, luminance } from './color.js';
+import { modelInfo, isModelId } from './ai-models.js';
+import { readPreset } from './preset.js';
 
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
@@ -308,12 +310,38 @@ function boot(root) {
   const progressBar = $('[data-ai-progress-bar]', root);
   const progressLabel = $('[data-ai-progress-label]', root);
   const aiNote = $('[data-ai-note]', root);
+  const modelPicker = $('[data-ai-model-picker]', root);
+  const modelHint = $('[data-ai-model-hint]', root);
+  const consentBody = $('[data-ai-consent-body]', root);
   const aiStatus = $('[data-ai-status]', root);
   const aiStatusText = $('[data-ai-status-text]', root);
   const aiStatusIcon = $('[data-ai-status-icon]', root);
 
   /** '' | 'downloading' | 'ready' | 'running' | 'failed' */
   let aiState = '';
+
+  /**
+   * The model to restore if the visitor declines a switch they started.
+   *
+   * Choosing a model it turns out we have to download changes the store before
+   * the download is agreed to. Declining has to put that back, or the picker
+   * would show a model selected that was never fetched and the preview would
+   * quietly keep using the old one.
+   */
+  let modelBeforeSwitch = '';
+
+  /**
+   * Whether the consent prompt is currently being asked.
+   *
+   * The single source of truth for that panel's visibility. It used to be
+   * derived from `aiAccepted` -- hide it once the visitor has agreed once --
+   * which was fine while there was one model to agree to. With two, agreeing
+   * to the first must not silently authorise fetching the second, so the panel
+   * has to be able to reopen after `aiAccepted` is already true. Deriving it
+   * from the flag instead meant any later render slammed it shut again, which
+   * showed up as a prompt that flickered and vanished.
+   */
+  let consentPending = false;
 
   function setAiState(next, detail) {
     aiState = next;
@@ -347,7 +375,7 @@ function boot(root) {
   async function downloadModel() {
     setAiState('downloading');
     try {
-      await editor.warmup();
+      await editor.warmup(store.get('aiModel'));
       if (progressPanel) progressPanel.hidden = true;
       setAiState('ready');
       return true;
@@ -358,11 +386,62 @@ function boot(root) {
     }
   }
 
+  /**
+   * Choosing a model.
+   *
+   * Switching is cheap to ask for and expensive to serve: each model is its
+   * own download and its own forward pass. So the click records the choice and
+   * refreshes; the worker notices the model changed and recomputes, and the
+   * weights for a model already on disk are not fetched twice.
+   */
+  for (const button of $$('[data-ai-model]', root)) {
+    button.addEventListener('click', async () => {
+      const next = button.dataset.aiModel;
+      const previous = store.get('aiModel');
+      if (!isModelId(next) || previous === next) return;
+
+      store.set({ aiModel: next });
+      renderState();
+
+      if (!store.get('aiAccepted')) return;
+
+      // Consent was given for a named model at a stated size, so it does not
+      // silently extend to fetching a second one. If the newly chosen model is
+      // not on disk, ask again -- the prompt names this model and its own
+      // size. A model already cached just runs.
+      const cached = await import('./ai.js')
+        .then(({ isModelCached }) => isModelCached(next))
+        .catch(() => false);
+
+      if (!cached) {
+        modelBeforeSwitch = previous;
+        showConsent(true);
+        return;
+      }
+
+      setAiState('ready');
+      scheduleRefresh();
+    });
+  }
+
+  /** The consent prompt names the model it is about to fetch, and its size. */
+  function renderConsentBody() {
+    if (!consentBody) return;
+    const model = modelInfo(store.get('aiModel'));
+    consentBody.textContent = t('ai.consentBody', {
+      size: formatBytes(model.size),
+      model: t(`ai.model${model.id === 'portrait' ? 'Portrait' : 'General'}`),
+    });
+  }
+
   function showConsent(visible) {
+    consentPending = visible;
+    if (visible) renderConsentBody();
     if (consentPanel) consentPanel.hidden = !visible;
   }
 
   $('[data-ai-accept]', root)?.addEventListener('click', async () => {
+    modelBeforeSwitch = '';
     store.set({ aiAccepted: true, mode: 'ai' });
     showConsent(false);
     renderState();
@@ -375,6 +454,12 @@ function boot(root) {
 
   $('[data-ai-cancel]', root)?.addEventListener('click', () => {
     showConsent(false);
+    // Put back the model whose download was just declined.
+    if (modelBeforeSwitch) {
+      store.set({ aiModel: modelBeforeSwitch });
+      modelBeforeSwitch = '';
+      renderState();
+    }
   });
 
   /**
@@ -772,9 +857,14 @@ function boot(root) {
     if (compareLabel) compareLabel.textContent = state.showOriginal ? t('compare.showEdited') : t('compare.showOriginal');
 
     if (aiNote) aiNote.hidden = state.mode !== 'ai';
+    if (modelPicker) modelPicker.hidden = state.mode !== 'ai';
+    for (const button of $$('[data-ai-model]', root)) {
+      button.setAttribute('aria-pressed', String(button.dataset.aiModel === state.aiModel));
+    }
+    if (modelHint) modelHint.textContent = t(`ai.hint.${state.aiModel}`);
     if (aiStatus && state.mode !== 'ai') aiStatus.hidden = true;
     else if (aiStatus && aiState) aiStatus.hidden = false;
-    if (consentPanel && state.aiAccepted) consentPanel.hidden = true;
+    if (consentPanel) consentPanel.hidden = !consentPending;
 
     renderInfo();
     renderWarning();
@@ -818,13 +908,33 @@ function boot(root) {
 
   applyZoom();
   applyTranslations(root);
+
+  // The landing page's preset, applied before the first render so the visitor
+  // never sees the app flash through the wrong mode.
+  const preset = readPreset(location.search);
+  if (preset.model) store.set({ aiModel: preset.model });
+  // pickedColor lives here rather than in the store -- store.set would drop it,
+  // since it is not one of the persisted DEFAULTS.
+  if (preset.color) pickedColor = preset.color;
+  if (preset.mode) {
+    // AI still costs a download, so a URL may *ask* for it but may not start
+    // one. Unaccepted, the prompt is shown with the right model preselected
+    // and the app waits in a mode that works without any download.
+    if (preset.mode === 'ai' && !store.get('aiAccepted')) {
+      showConsent(true);
+    } else {
+      store.set({ mode: preset.mode });
+      if (preset.mode === 'chroma' && !pickedColor) pickedColor = '#00b140';
+    }
+  }
+
   renderState();
 
   // Report a model that is already on disk, so a returning visitor sees
   // "ready" rather than an empty panel and wonders whether it downloaded.
   if (store.get('aiAccepted')) {
     import('./ai.js')
-      .then(({ isModelCached }) => isModelCached())
+      .then(({ isModelCached }) => isModelCached(store.get('aiModel')))
       .then((cached) => {
         if (cached) setAiState('ready');
         renderState();

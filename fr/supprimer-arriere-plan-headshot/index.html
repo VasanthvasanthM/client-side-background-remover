@@ -137,20 +137,19 @@
       <h1 id="content" class="mt-4 text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">Supprimer l&#39;arrière-plan de un portrait</h1>
 
       <div class="card card-pad mt-6 flex flex-wrap items-center gap-3">
-        <a class="btn-primary" href="../?mode=auto" data-track="landing_cta">Ouvrir l&#39;outil</a>
+        <a class="btn-primary" href="../?mode=ai&model=portrait" data-track="landing_cta">Ouvrir l&#39;outil</a>
         <p class="hint">Gratuit, sans inscription, et votre image ne quitte jamais votre appareil.</p>
       </div>
 
       <div class="prose-block mt-6">
-        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Un portrait sur fond de studio se détoure bien. Un portrait pris dans une pièce, non, et aucun réglage de curseur n&#39;y changera rien.</p>
+        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Un portrait sur fond de studio se détoure bien par la couleur. Un portrait pris dans une vraie pièce demande un modèle qui sait ce qu’est une personne — c’est ce que fait ici le mode IA avec le modèle Personnes.</p>
         <h2 class="mt-10 text-xl font-bold">Pourquoi ces réglages</h2>
-        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Mode automatique avec une tolérance un peu plus basse que d&#39;habitude, car les teints de peau et un fond gris clair sont plus proches qu&#39;ils n&#39;en ont l&#39;air. La décontamination reste activée pour éviter un liseré gris autour des cheveux.</p>
+        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Mode IA avec le modèle Personnes. Il détoure la personne au lieu de comparer le fond, donc un bureau, une cuisine ou une étagère derrière le sujet ne change rien. La décontamination reste active pour éviter un liseré de l’ancien fond dans les cheveux.</p>
         <div class="card mt-4">
           <p class="text-sm font-bold">Réglages de départ</p>
           <dl class="mt-3 grid gap-2 sm:grid-cols-2">
-            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Comment trouver l&#39;arrière-plan</dt><dd class="font-mono text-sm font-semibold tabular-nums">Automatique</dd></div>
-            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Tolérance</dt><dd class="font-mono text-sm font-semibold tabular-nums">30</dd></div>
-            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Seulement la zone reliée aux bords</dt><dd class="font-mono text-sm font-semibold tabular-nums">Activé</dd></div>
+            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Comment trouver l&#39;arrière-plan</dt><dd class="font-mono text-sm font-semibold tabular-nums">IA</dd></div>
+            <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Quel modèle</dt><dd class="font-mono text-sm font-semibold tabular-nums">Personnes</dd></div>
             <div class="flex items-baseline justify-between gap-3 border-b border-ink-200 pb-1.5 dark:border-ink-800"><dt class="text-sm text-ink-600 dark:text-ink-300">Type de fichier</dt><dd class="font-mono text-sm font-semibold tabular-nums">PNG — transparent, sans perte</dd></div>
           </dl>
         </div>
@@ -162,7 +161,7 @@
           <li class="flex gap-2.5 text-ink-700 dark:text-ink-300"><span aria-hidden="true" class="mt-1.5 h-1.5 w-1.5 flex-none rounded-full bg-cut-500"></span><span>Choisissez transparent ou une couleur unie, puis téléchargez.</span></li>
         </ul>
         <h2 class="mt-10 text-xl font-bold">Les pièges à éviter</h2>
-        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Les cheveux sont la limite de la comparaison de couleurs. Des mèches isolées sur fond uni passent correctement ; une chevelure fine devant un mur texturé, non. Ce cas demande un réseau de neurones, pas une comparaison de couleurs.</p>
+        <p class="mt-3 text-pretty leading-relaxed text-ink-700 dark:text-ink-300">Les cheveux sont ce qui sépare le plus les deux moteurs. Le modèle Personnes rend un bord doux, donc les mèches fines survivent au lieu d’être coupées net. Sur un fond de studio uni, les modes couleur donnent encore un bord plus net, et sans aucun téléchargement.</p>
         <h2 class="mt-10 text-xl font-bold">Questions fréquentes</h2>
         <div class="mt-3 space-y-2">
           <details class="card">

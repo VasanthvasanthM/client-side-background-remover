@@ -25,6 +25,7 @@ import {
 import { ROOT, APP_RUNTIME_PREFIXES } from './render-utils.js';
 import { parseHex } from '../assets/js/color.js';
 import { DEFAULT_SETTINGS } from '../assets/js/engine.js';
+import { AI_MODELS } from '../assets/js/ai-models.js';
 
 const failures = [];
 const notes = [];
@@ -354,8 +355,27 @@ function checkLandingData() {
     if (!/^[a-z0-9-]+$/.test(useCase.id)) fail('data', `use-case id "${useCase.id}" is not URL-safe`);
     // A recommended mode the engine does not implement would send a reader to
     // a setting that silently does nothing.
-    if (!['auto', 'color', 'chroma'].includes(useCase.mode)) {
+    if (!['auto', 'color', 'chroma', 'ai'].includes(useCase.mode)) {
       fail('data', `use case "${useCase.id}" recommends an unknown mode "${useCase.mode}"`);
+    }
+
+    // The two shapes are mutually exclusive on purpose. An AI page names a
+    // model and prints it; a colour page names a tolerance and a connectivity
+    // flag and prints those. Carrying both would mean the page published a
+    // setting the mode does not have, which is how a settings box starts
+    // lying.
+    if (useCase.mode === 'ai') {
+      if (!Object.hasOwn(AI_MODELS, useCase.model)) {
+        fail('data', `use case "${useCase.id}" names an unknown AI model "${useCase.model}"`);
+      }
+      if ('tolerance' in useCase || 'contiguous' in useCase) {
+        fail('data', `use case "${useCase.id}" is an AI page but still carries colour-mode settings`);
+      }
+      continue;
+    }
+
+    if ('model' in useCase) {
+      fail('data', `use case "${useCase.id}" names a model but does not run in AI mode`);
     }
     if (!Number.isInteger(useCase.tolerance) || useCase.tolerance < 1 || useCase.tolerance > 99) {
       fail('data', `use case "${useCase.id}" recommends an out-of-range tolerance ${useCase.tolerance}`);
@@ -628,6 +648,69 @@ async function checkSitemapAndHeaders() {
   done(before, `${locs.length} sitemap URLs match the build; CSP has no hashes and no 'unsafe-inline'`);
 }
 
+/**
+ * The weights themselves.
+ *
+ * Three things can rot independently here, and each fails only in a visitor's
+ * browser:
+ *
+ * 1. A model named in the registry but absent from the repo. AI mode then 404s
+ *    at the moment the user opts in, having already promised a download.
+ * 2. A declared `size` that no longer matches the file. The consent prompt
+ *    quotes that figure, so a stale one means the page tells the visitor it is
+ *    about to fetch an amount it is not -- on a metered connection that is a
+ *    real cost stated wrongly. The progress bar also falls back to it when a
+ *    proxy strips content-length.
+ * 3. A file over Cloudflare Pages' 25 MiB per-file limit. The deploy is the
+ *    thing that rejects it, long after the commit that caused it.
+ */
+async function checkModels() {
+  console.log('');
+  console.log('models');
+  const before = failures.length;
+
+  const dir = path.join(ROOT, 'assets', 'model');
+  if (!(await exists(dir))) {
+    note('no model directory — AI mode is not built into this checkout');
+    return;
+  }
+
+  // Cloudflare Pages refuses any single file larger than this.
+  const FILE_CAP = 25 * 1024 * 1024;
+
+  for (const model of Object.values(AI_MODELS)) {
+    const file = path.join(dir, model.file);
+    if (!(await exists(file))) {
+      fail('models', `model "${model.id}" names ${model.file}, which is not in assets/model`);
+      continue;
+    }
+
+    const { size } = await stat(file);
+    if (size !== model.size) {
+      fail('models', `model "${model.id}" declares ${model.size} bytes but ${model.file} is ${size}`);
+    }
+    if (size > FILE_CAP) {
+      fail('models', `${model.file} is ${(size / 1048576).toFixed(2)} MiB, over the 25 MiB Pages file cap`);
+    }
+  }
+
+  // Weights nobody references are dead download weight in the deployment.
+  const referenced = new Set(Object.values(AI_MODELS).map((m) => m.file));
+  for (const file of await readdir(dir)) {
+    if (file.endsWith('.onnx') && !referenced.has(file)) {
+      fail('models', `assets/model/${file} is not referenced by any registry entry`);
+    }
+  }
+
+  if (failures.length === before) {
+    const total = Object.values(AI_MODELS).reduce((sum, m) => sum + m.size, 0);
+    console.log(
+      `  ok   ${Object.keys(AI_MODELS).length} models present, sizes match, all under the 25 MiB cap ` +
+        `(${(total / 1048576).toFixed(2)} MiB total, fetched only on opt-in)`,
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 
 async function main() {
@@ -638,6 +721,7 @@ async function main() {
   await checkTemplateTokens(dicts);
   await checkRuntimeKeys(dicts);
   await checkVendoredRuntime();
+  await checkModels();
   checkLandingData();
   checkLandingPages();
   await checkBuiltOutput();

@@ -260,12 +260,24 @@ function useCaseContent(page, dict) {
   const body = [
     paragraph(dict[`use.${useCase.id}.intro`]),
     section(dict['use.settingsHeading'], paragraph(dict[`use.${useCase.id}.why`])),
-    settingsBox(dict, [
-      [dict['mode.heading'], dict[`mode.${useCase.mode}`]],
-      [dict['adjust.tolerance'], String(useCase.tolerance)],
-      [dict['adjust.contiguous'], useCase.contiguous ? dict['landing.on'] : dict['landing.off']],
-      [dict['out.format'], dict['out.png']],
-    ]),
+    // Tolerance and connectivity are colour-mode controls; in AI mode they do
+    // nothing. Printing them on an AI page would publish a setting the tool
+    // does not have, so that row is the model instead.
+    settingsBox(
+      dict,
+      useCase.mode === 'ai'
+        ? [
+            [dict['mode.heading'], dict['mode.ai']],
+            [dict['ai.modelHeading'], dict[`ai.model${useCase.model === 'portrait' ? 'Portrait' : 'General'}`]],
+            [dict['out.format'], dict['out.png']],
+          ]
+        : [
+            [dict['mode.heading'], dict[`mode.${useCase.mode}`]],
+            [dict['adjust.tolerance'], String(useCase.tolerance)],
+            [dict['adjust.contiguous'], useCase.contiguous ? dict['landing.on'] : dict['landing.off']],
+            [dict['out.format'], dict['out.png']],
+          ],
+    ),
     section(dict['use.stepsHeading'], bullets([1, 2, 3, 4].map((n) => fillPlain(dict[`use.step${n}`], vars)))),
     section(dict['use.watchHeading'], paragraph(dict[`use.${useCase.id}.watch`])),
     faqBlock(dict, faqs),
@@ -277,7 +289,9 @@ function useCaseContent(page, dict) {
     h1: fillPlain(dict['use.h1'], vars),
     body,
     faqs,
-    toolQuery: `?mode=${useCase.mode}`,
+    // The model rides along so the app opens on the one that suits the
+    // subject, rather than whichever was used last.
+    toolQuery: useCase.model ? `?mode=${useCase.mode}&model=${useCase.model}` : `?mode=${useCase.mode}`,
   };
 }
 

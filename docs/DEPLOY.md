@@ -115,12 +115,20 @@ Four directives matter more here than on a typical static site, and
 
 | Path | Size | Licence |
 | --- | --- | --- |
-| `assets/model/u2netp.onnx` | 4.36 MB | Apache-2.0 (U²-Net) |
+| `assets/model/modnet-portrait-int8.onnx` | 6.32 MiB | Apache-2.0 (MODNet) |
+| `assets/model/u2netp.onnx` | 4.36 MiB | Apache-2.0 (U²-Net) |
 | `assets/vendor/ort/ort-wasm-simd-threaded.wasm` | 13.58 MB | MIT (ONNX Runtime Web) |
 | `assets/vendor/ort/ort.min.mjs` | 0.35 MB | MIT |
 
-About 7.6 MB over the wire once compressed, and only for visitors who opt in.
-Both directories are served `immutable` for a year, so a visitor pays once.
+A visitor who opts in pays for the runtime plus **one** model — the other is
+fetched only if they switch. Both directories are served `immutable` for a
+year, so that cost is paid once.
+
+Every model file must stay under **25 MiB**: Cloudflare Pages refuses a larger
+one at deploy time, long after the commit that caused it. `npm run check`
+asserts each file against the size its registry entry declares and against that
+cap, because the consent prompt quotes the declared figure before a byte is
+fetched.
 
 Cloudflare Pages serves `.mjs` as JavaScript and `.wasm` as `application/wasm`
 by default. Both matter: a module served as `application/octet-stream` is

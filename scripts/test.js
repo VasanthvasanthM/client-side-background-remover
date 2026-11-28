@@ -12,6 +12,11 @@
  *   npm test
  */
 
+import { readPreset } from '../assets/js/preset.js';
+import { AI_MODELS, DEFAULT_MODEL, isModelId, modelInfo } from '../assets/js/ai-models.js';
+import { inputSizeFor, letterbox } from '../assets/js/ai.js';
+import { USE_CASES } from './landing-pages.js';
+
 import {
   srgbToLinear,
   linearToSrgb,
@@ -802,6 +807,153 @@ describe('realistic cases');
   const keyed = buildMask(screen, 60, 60, { mode: 'chroma', pickedColor: '#00ff00', tolerance: 60 });
   equal(at(keyed.mask, 60, 2, 2), DROP, 'the screen is keyed out');
   equal(at(keyed.mask, 60, 30, 30), KEEP, 'and the subject is kept');
+}
+
+describe('url presets');
+{
+  // Every landing page emits one of these. Nothing read them for the whole
+  // life of the site, so a page promising one tool opened another.
+  equal(readPreset('?mode=ai&model=portrait').mode, 'ai', 'a headshot page asks for AI mode');
+  equal(readPreset('?mode=ai&model=portrait').model, 'portrait', 'and for the people model');
+  equal(readPreset('?mode=ai&model=general').model, 'general', 'a product page asks for the objects model');
+
+  // The colour pages percent-encode the hash, which URLSearchParams decodes.
+  equal(readPreset('?mode=color&color=%23ffffff').color, '#ffffff', 'a colour page carries its hex');
+  equal(readPreset('?mode=color&color=ffffff').color, '#ffffff', 'a hex without the hash is still read');
+  equal(readPreset('?mode=chroma').mode, 'chroma', 'the green-screen page asks for chroma');
+
+  // Anything unrecognised is dropped rather than defaulted: a junk URL has to
+  // degrade to the ordinary app, never to a wrong mode.
+  assert(!('mode' in readPreset('?mode=telepathy')), 'an unimplemented mode is ignored');
+  assert(!('model' in readPreset('?mode=ai&model=birefnet')), 'an unavailable model is ignored');
+  assert(!('color' in readPreset('?mode=color&color=not-a-colour')), 'an unparseable colour is ignored');
+  assert(!('mode' in readPreset('')), 'an empty query asks for nothing');
+  assert(!('mode' in readPreset(undefined)), 'a missing query asks for nothing');
+
+  // The distinction the caller depends on: absent, versus present-and-default.
+  equal(Object.keys(readPreset('?mode=auto')).length, 1, 'only the keys actually present are returned');
+}
+
+describe('model routing');
+{
+  // MODNet returns an empty matte on a photo with no person in it -- measured,
+  // not assumed: it kept 0.1% of the sample product shot. So a page about an
+  // object must never be routed to the portrait model.
+  for (const useCase of USE_CASES) {
+    if (useCase.mode !== 'ai') continue;
+    assert(Object.hasOwn(AI_MODELS, useCase.model), `use case "${useCase.id}" names a real model`);
+  }
+
+  const byId = Object.fromEntries(USE_CASES.map((u) => [u.id, u]));
+  for (const id of ['headshot', 'passport-photo', 'profile-picture']) {
+    equal(byId[id].mode, 'ai', `"${id}" opens in AI mode — colour matching cannot cut a person out of a room`);
+    equal(byId[id].model, 'portrait', `"${id}" uses the people model`);
+  }
+  // An object page must not reach the human matting model.
+  equal(byId['product-photo'].model, 'general', 'a product photo uses the objects model');
+  // A thumbnail subject may be either, so it takes the model that cannot
+  // empty the frame outright.
+  equal(byId['thumbnail'].model, 'general', 'an ambiguous subject uses the objects model');
+
+  // The two shapes are mutually exclusive, so a settings box can never print a
+  // tolerance for a mode that has none.
+  for (const useCase of USE_CASES) {
+    const isAi = useCase.mode === 'ai';
+    equal('model' in useCase, isAi, `"${useCase.id}" carries a model only in AI mode`);
+    equal('tolerance' in useCase, !isAi, `"${useCase.id}" carries a tolerance only in colour modes`);
+  }
+}
+
+describe('model input geometry');
+{
+  // u2netp's graph is hard-wired to 320x320 and takes nothing else.
+  const general = AI_MODELS.general;
+  const square = inputSizeFor(general, 960, 1707);
+  equal(square.width, 320, 'the fixed model always gets its square');
+  equal(square.height, 320, 'in both dimensions, whatever the photo');
+
+  // MODNet is fully convolutional: short edge to 512, aspect ratio kept, both
+  // dimensions a multiple of 32 or the decoder's skip connections disagree.
+  const portrait = AI_MODELS.portrait;
+  const tall = inputSizeFor(portrait, 960, 1707);
+  equal(tall.width, 512, 'a tall photo puts its short edge at the reference size');
+  equal(tall.height, 896, 'and keeps its proportions, rounded to a multiple of 32');
+  assert(tall.width % 32 === 0 && tall.height % 32 === 0, 'both dimensions are multiples of 32');
+
+  const wide = inputSizeFor(portrait, 1707, 960);
+  equal(wide.height, 512, 'a wide photo puts its short edge at the reference size too');
+  assert(wide.width % 32 === 0 && wide.height % 32 === 0, 'and is still a multiple of 32');
+
+  // The aspect ratio must survive to within the rounding, or the network sees
+  // a person of the wrong shape.
+  close(tall.height / tall.width, 1707 / 960, 0.06, 'the aspect ratio survives the rounding');
+
+  // An extreme panorama must not round down to zero.
+  const panorama = inputSizeFor(portrait, 8000, 40);
+  assert(panorama.width >= 32 && panorama.height >= 32, 'a panorama still has a usable input size');
+}
+
+describe('letterboxing');
+{
+  // Stretching a tall photo into u2netp's square is what made the old masks
+  // read as a blob: the network saw a person squashed to half their height.
+  // Letterboxing keeps the proportions and reports the box to crop back out.
+  const tall = blank(100, 200, [200, 30, 30]);
+  const box = letterbox(tall, 100, 200, 320);
+
+  equal(box.innerHeight, 320, 'the long edge fills the square');
+  equal(box.innerWidth, 160, 'and the short edge keeps its proportion');
+  equal(box.offsetX, 80, 'the image is centred horizontally');
+  equal(box.offsetY, 0, 'and flush vertically, having filled that edge');
+  equal(box.square.length, 320 * 320 * 4, 'the square is the size the model wants');
+
+  // The padding has to be neutral. Black or white would each read as a real
+  // region to a network normalised around a mean.
+  const topLeft = [box.square[0], box.square[1], box.square[2]];
+  assert(topLeft.every((v) => v === 128), 'the padding is mid-grey');
+  equal(box.square[3], 255, 'and opaque, so alpha is not mistaken for content');
+
+  // The image itself must land inside that box unchanged.
+  const centre = ((160 * 320) + 160) * 4;
+  equal(box.square[centre], 200, 'the image sits inside the padding, unaltered');
+
+  // A square image needs no padding at all.
+  const even = letterbox(blank(50, 50, [10, 20, 30]), 50, 50, 320);
+  equal(even.offsetX, 0, 'a square image is not offset');
+  equal(even.innerWidth, 320, 'and fills the square exactly');
+
+  // A wide image pads top and bottom instead.
+  const wide = letterbox(blank(200, 100, [10, 20, 30]), 200, 100, 320);
+  equal(wide.innerWidth, 320, 'a wide image fills the square horizontally');
+  equal(wide.offsetY, 80, 'and is centred vertically');
+}
+
+describe('model registry');
+{
+  // The consent prompt quotes `size` before a byte is fetched, so a figure
+  // that drifts from the file tells the visitor the download is a size it is
+  // not. check.js asserts these against disk; this asserts they are sane.
+  for (const model of Object.values(AI_MODELS)) {
+    assert(Number.isInteger(model.size) && model.size > 0, `"${model.id}" declares a real size`);
+    assert(model.size < 25 * 1024 * 1024, `"${model.id}" fits under the 25 MiB Pages file cap`);
+    equal(model.mean.length, 3, `"${model.id}" normalises three channels`);
+    equal(model.std.length, 3, `"${model.id}" has a deviation per channel`);
+    assert(
+      model.std.every((v) => v > 0),
+      `"${model.id}" has no zero deviation, which would divide by zero`,
+    );
+  }
+
+  // MODNet ends in a sigmoid, so its output already is the alpha. Stretching
+  // it to its own min/max would manufacture a confident mask out of noise on
+  // any photo containing no person.
+  equal(AI_MODELS.portrait.normalizeOutput, false, 'the sigmoid output is read as-is');
+  equal(AI_MODELS.general.normalizeOutput, true, 'the uncalibrated output is normalised');
+
+  equal(isModelId('portrait'), true, 'a real model id is recognised');
+  equal(isModelId('birefnet'), false, 'a model that is not shipped is not');
+  equal(isModelId(undefined), false, 'and neither is nothing at all');
+  equal(modelInfo('nonsense').id, DEFAULT_MODEL, 'an unknown id degrades to the default');
 }
 
 // ---------------------------------------------------------------------------
