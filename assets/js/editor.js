@@ -99,7 +99,16 @@ export class Editor {
       if (!resolver) return; // a superseded request; its result is stale
       this.pending.delete(token);
 
-      if (event.data.type === 'error') resolver.reject(new Error(event.data.message));
+      if (event.data.type === 'error') {
+        // Carry the worker's classification across the boundary. Without it
+        // the page can only show the raw runtime text, which is how a GPU
+        // limit reached the user as a C++ file path and an assertion.
+        const error = new Error(event.data.message);
+        error.code = event.data.code || '';
+        error.detail = event.data.detail || '';
+        error.gpu = event.data.gpu || '';
+        resolver.reject(error);
+      }
       else resolver.resolve(event.data);
     };
 
@@ -196,6 +205,9 @@ export class Editor {
       );
 
       this.fullUploaded = false;
+      // Paint before returning, so the photo is on screen while the first
+      // mask is still being computed.
+      this.draw();
       return true;
     } catch (error) {
       this.error = error?.message === 'decode' ? t('err.decode') : t('err.unknown');
@@ -277,7 +289,12 @@ export class Editor {
    * brush stroke was measurably the slowest thing on the page.
    */
   draw() {
-    const source = store.get('showOriginal') ? this.preview : this.rendered;
+    // Falling back to the untouched preview matters for the first frame: a
+    // freshly decoded image has no `rendered` yet, and returning early here
+    // is what left the stage blank from the drop until the first result.
+    // Showing the original immediately is also honest -- it is what the
+    // canvas holds until the cutout exists.
+    const source = store.get('showOriginal') ? this.preview : (this.rendered ?? this.preview);
     if (!source) return;
 
     const { width, height } = source;

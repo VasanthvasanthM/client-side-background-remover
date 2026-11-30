@@ -66,11 +66,38 @@ function matchesPattern(pattern, urlPath) {
 
 const headerRules = await loadHeaderRules();
 
+/**
+ * Paths whose production caching is actively wrong for local testing.
+ *
+ * Production tells browsers to hold the app's own code for five minutes.
+ * That is a sensible deploy policy and a terrible development one: an edit,
+ * a rebuild and a reload inside that window serves the *previous* build, so
+ * a fix that is already on disk looks like a fix that did not work.
+ *
+ * The production rule makes that worse than it sounds. It pairs
+ * `max-age=300` with `must-revalidate` but ships no `ETag` or
+ * `Last-Modified`, and a revalidation directive with no validator to
+ * revalidate against cannot do anything -- the browser simply reuses the
+ * copy it has until the age expires.
+ *
+ * So code is served `no-store` here. Weights and the WebAssembly runtime are
+ * deliberately left alone: they are large, their filenames change when their
+ * bytes do, and re-fetching a hundred megabytes on every reload would be its
+ * own kind of broken.
+ */
+const NEVER_CACHE = [/^\/assets\/js\//, /^\/assets\/css\//, /^\/assets\/i18n\//, /\.html$/, /\/$/];
+
 function headersFor(urlPath) {
   const out = {};
   for (const rule of headerRules) {
     if (!matchesPattern(rule.pattern, urlPath)) continue;
     for (const [name, value] of rule.headers) out[name] = value;
+  }
+
+  if (NEVER_CACHE.some((re) => re.test(urlPath))) {
+    out['Cache-Control'] = 'no-store, must-revalidate';
+    out.Pragma = 'no-cache';
+    out.Expires = '0';
   }
   return out;
 }
@@ -177,6 +204,7 @@ function listen(port, attemptsLeft) {
 
 server.on('listening', () => {
   console.log(`Serving ${ROOT}\n  http://localhost:${server.address().port}`);
+  console.log('  app code served no-store — edits take effect on reload, unlike production');
 });
 
 listen(PORT, PORT_ATTEMPTS);

@@ -25,7 +25,7 @@ import {
 import { ROOT, APP_RUNTIME_PREFIXES } from './render-utils.js';
 import { parseHex } from '../assets/js/color.js';
 import { DEFAULT_SETTINGS } from '../assets/js/engine.js';
-import { AI_MODELS } from '../assets/js/ai-models.js';
+import { AI_MODELS, FILE_CAP, modelFiles } from '../assets/js/ai-models.js';
 
 const failures = [];
 const notes = [];
@@ -216,11 +216,17 @@ async function checkRuntimeKeys(dicts) {
     const code = await readFile(path.join(ROOT, 'assets', 'js', file), 'utf8');
 
     for (const match of code.matchAll(/\bt\(\s*'([A-Za-z0-9_.-]+)'/g)) used.add(match[1]);
-    // Keys assembled at runtime, e.g. `warn.${name}`. These are usually
-    // built into a variable before they reach t(), so the scan looks for
-    // any template literal shaped like a dictionary key rather than only
-    // direct arguments — the narrower version silently found nothing.
-    for (const match of code.matchAll(/`([a-z][A-Za-z0-9_-]*\.)\$\{/g)) {
+    // Keys assembled at runtime, e.g. `warn.${name}` or `mode.hint.${mode}`.
+    // These are usually built into a variable before they reach t(), so the
+    // scan looks for any template literal shaped like a dictionary key rather
+    // than only direct arguments — the narrower version silently found
+    // nothing.
+    //
+    // The character class has to admit dots. Without them the pattern stops
+    // at the first segment and sees `warn.${…}` but not `mode.hint.${…}`,
+    // which is precisely how a whole group of runtime keys shipped rendering
+    // as their own names.
+    for (const match of code.matchAll(/`([a-z][A-Za-z0-9_.-]*\.)\$\{/g)) {
       dynamic.add(match[1]);
     }
   }
@@ -231,8 +237,11 @@ async function checkRuntimeKeys(dicts) {
     if (!covered(key)) fail('runtime', `t('${key}') is not covered by APP_RUNTIME_PREFIXES`);
   }
   for (const prefix of dynamic) {
-    if (!APP_RUNTIME_PREFIXES.includes(prefix)) {
-      fail('runtime', `keys built as t(\`${prefix}…\`) need "${prefix}" in APP_RUNTIME_PREFIXES`);
+    // `covered`, not `includes`: a group like "mode.hint." is served
+    // perfectly well by the broader "mode." entry, and demanding an exact
+    // match would push the prefix list towards one entry per call site.
+    if (!covered(prefix)) {
+      fail('runtime', `keys built as t(\`${prefix}…\`) are not covered by APP_RUNTIME_PREFIXES`);
     }
   }
 
@@ -663,6 +672,9 @@ async function checkSitemapAndHeaders() {
  *    proxy strips content-length.
  * 3. A file over Cloudflare Pages' 25 MiB per-file limit. The deploy is the
  *    thing that rejects it, long after the commit that caused it.
+ * 4. A chunked model missing a piece, or pieces that no longer sum to the
+ *    declared total. The loader concatenates them blind, so a short set
+ *    produces a truncated graph and a parse error after the download.
  */
 async function checkModels() {
   console.log('');
@@ -675,29 +687,45 @@ async function checkModels() {
     return;
   }
 
-  // Cloudflare Pages refuses any single file larger than this.
-  const FILE_CAP = 25 * 1024 * 1024;
-
   for (const model of Object.values(AI_MODELS)) {
-    const file = path.join(dir, model.file);
-    if (!(await exists(file))) {
-      fail('models', `model "${model.id}" names ${model.file}, which is not in assets/model`);
-      continue;
+    const files = modelFiles(model);
+    let total = 0;
+    let complete = true;
+
+    for (const name of files) {
+      const file = path.join(dir, name);
+      if (!(await exists(file))) {
+        fail('models', `model "${model.id}" names ${name}, which is not in assets/model`);
+        complete = false;
+        continue;
+      }
+
+      const { size } = await stat(file);
+      total += size;
+      if (size > FILE_CAP) {
+        fail('models', `${name} is ${(size / 1048576).toFixed(2)} MiB, over the 25 MiB Pages file cap`);
+      }
     }
 
-    const { size } = await stat(file);
-    if (size !== model.size) {
-      fail('models', `model "${model.id}" declares ${model.size} bytes but ${model.file} is ${size}`);
-    }
-    if (size > FILE_CAP) {
-      fail('models', `${model.file} is ${(size / 1048576).toFixed(2)} MiB, over the 25 MiB Pages file cap`);
+    // A chunked model is only correct if every piece is present AND the
+    // pieces sum to the declared total. Either alone is not enough: a missing
+    // tail chunk still leaves a plausible-looking set of files, and the
+    // concatenated buffer would then be handed to ONNX Runtime as a truncated
+    // graph -- which fails with a parse error at the moment a visitor clicks,
+    // having already paid for the download.
+    if (complete && total !== model.size) {
+      fail(
+        'models',
+        `model "${model.id}" declares ${model.size} bytes but its ${files.length} file(s) total ${total}`,
+      );
     }
   }
 
   // Weights nobody references are dead download weight in the deployment.
-  const referenced = new Set(Object.values(AI_MODELS).map((m) => m.file));
+  const referenced = new Set(Object.values(AI_MODELS).flatMap((m) => modelFiles(m)));
   for (const file of await readdir(dir)) {
-    if (file.endsWith('.onnx') && !referenced.has(file)) {
+    const isWeight = file.endsWith('.onnx') || /\.onnx\.\d{3}$/.test(file);
+    if (isWeight && !referenced.has(file)) {
       fail('models', `assets/model/${file} is not referenced by any registry entry`);
     }
   }

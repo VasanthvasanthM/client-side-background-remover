@@ -46,7 +46,7 @@
     <link rel="apple-touch-icon" href="../assets/icon/apple-touch-icon.png" />
     <link rel="manifest" href="../assets/site.webmanifest" />
 
-    <link rel="stylesheet" href="../assets/css/app.css?v=a03d3627" />
+    <link rel="stylesheet" href="../assets/css/app.css?v=ea606369" />
 
     <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebApplication","name":"Cutout","alternateName":"Quitar fondo de imágenes — gratis, privado, en tu navegador","url":"https://client-side-background-remover.pages.dev/es/","description":"Quita el fondo de una imagen y descarga un PNG transparente. Todo se procesa en tu navegador: tu foto nunca se sube. Gratis, sin registro y sin marca de agua.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any browser","browserRequirements":"Requires JavaScript","inLanguage":"es","isAccessibleForFree":true,"isFamilyFriendly":true,"image":"https://client-side-background-remover.pages.dev/assets/og/cover.png","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":[null,null,null,null],"permissions":"none","storageRequirements":"Local browser storage only"},{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"es","mainEntity":[{"@type":"Question","name":"¿Se sube mi imagen a algún sitio?","acceptedAnswer":{"@type":"Answer","text":"No. La página no tiene ningún servidor al que subirla. Tu foto la descodifica el navegador, la procesa un worker en tu propia máquina y se descarta al cerrar la pestaña. Puedes comprobarlo: abre la pestaña de red y quita un fondo; no se envía nada."}},{"@type":"Question","name":"¿Es realmente gratis? ¿Dónde está la marca de agua?","acceptedAnswer":{"@type":"Answer","text":"Gratis, sin cuenta, sin límite de imágenes y sin marca de agua. La página son archivos estáticos en alojamiento gratuito, así que una vez cargada no queda nada que pagar ni nada que cobrarte."}},{"@type":"Question","name":"¿Recorta el pelo en una foto con fondo complicado?","acceptedAnswer":{"@type":"Answer","text":"No, y lo dice en lugar de fingir. Esto funciona comparando colores, así que es excelente con un fondo liso o casi liso —fotos de producto, logotipos, firmas, capturas, pantallas verdes— y malo con un sujeto fotografiado ante una escena desordenada. Las herramientas que resuelven ese caso ejecutan una red neuronal y necesitan descargar decenas de megabytes de pesos."}},{"@type":"Question","name":"¿Por qué queda un contorno tenue alrededor del recorte?","acceptedAnswer":{"@type":"Answer","text":"Los píxeles del borde son una mezcla real de sujeto y fondo, así que tras el recorte siguen arrastrando el color del fondo antiguo. Deja activado «Quitar el borde de color» y esa mezcla se deshace matemáticamente. Si sobrevive un reborde, baja uno o dos puntos el desplazamiento del borde para raparlo."}},{"@type":"Question","name":"¿Por qué desaparece parte de mi sujeto?","acceptedAnswer":{"@type":"Answer","text":"Su color se parece demasiado al del fondo. Baja primero la tolerancia; si eso deja motas, mantenla baja y píntalas con el pincel. En una foto con fondo claro y sujeto claro, elegir el color exacto del fondo suele funcionar mejor que el modo automático."}},{"@type":"Question","name":"¿Puedo usar los resultados comercialmente?","acceptedAnswer":{"@type":"Answer","text":"Sí. La imagen es tuya, el resultado es tuyo y no hay que atribuir nada. Al archivo no se le añade nada."}}]}]</script>
 
@@ -137,24 +137,16 @@
       </div>
     </header>
 
-    <main class="mx-auto max-w-content px-4 pb-16 pt-6 sm:px-6">
-      <div class="mx-auto max-w-3xl text-center">
-        <h1 id="content" class="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">Quita el fondo de una imagen, en tu navegador</h1>
-        <p class="mx-auto mt-3 max-w-2xl text-pretty text-base text-ink-600 dark:text-ink-300">Suelta una imagen y el fondo desaparece. No se sube nada, no hay colas de espera y no hay marca de agua: todo funciona en tu propio dispositivo.</p>
-
-        <ul class="mt-5 flex flex-wrap items-center justify-center gap-2" role="list">
-          <li class="badge">No se sube nada</li>
-          <li class="badge">Sin registro</li>
-          <li class="badge">Funciona sin conexión</li>
-          <li class="badge">Sin marca de agua</li>
-        </ul>
-      </div>
+    <!-- The app shell. A tool fills the window; the prose that explains it
+         sits underneath, where it does not stand between a visitor and the
+         canvas. -->
+    <main class="app-shell" id="content">
 
       <!-- The editor. data-has-image and data-pointer-mode are set by app.js
            and drive every disabled/cursor state in CSS, so there is no
            class-juggling in JavaScript. -->
-      <section class="mt-8" data-app data-has-image="false" data-pointer-mode="none" aria-label="Eliminador de fondos">
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <section class="workspace" data-app data-has-image="false" data-pointer-mode="none" aria-label="Eliminador de fondos">
+        <div class="workspace-grid">
           <!-- Canvas column -->
           <div class="flex flex-col gap-3">
             <div
@@ -179,6 +171,17 @@
               <!-- Follows the pointer at the brush's real on-screen size, so
                    the radius is visible before committing a stroke. -->
               <div class="brush-cursor" data-brush-cursor hidden aria-hidden="true"></div>
+
+              <!-- Working overlay. Sits over the canvas rather than replacing
+                   it, so the photo stays visible underneath while the cutout
+                   is computed. `aria-live` announces it once rather than on
+                   every repaint. -->
+              <div class="busy-overlay" data-busy hidden>
+                <div class="busy-card" role="status" aria-live="polite">
+                  <span class="busy-spinner" aria-hidden="true"></span>
+                  <span data-busy-label></span>
+                </div>
+              </div>
 
               <!-- The empty state sits on top of the canvas and is hidden the
                    moment an image loads, via the data-has-image attribute. -->
@@ -246,280 +249,348 @@
           </div>
 
           <!-- Controls column -->
-          <div class="flex flex-col gap-4">
-            <div class="card">
-              <h2 class="text-sm font-bold">Cómo encontrar el fondo</h2>
-              <div class="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Cómo encontrar el fondo">
-                <button type="button" class="toggle px-2 text-xs" data-mode="auto" aria-pressed="true">
-                  Automático
-                </button>
-                <button type="button" class="toggle px-2 text-xs" data-mode="color" aria-pressed="false">
-                  Por color
-                </button>
-                <button type="button" class="toggle px-2 text-xs" data-mode="chroma" aria-pressed="false">
-                  Pantalla verde
-                </button>
-                <button type="button" class="toggle px-2 text-xs" data-mode="ai" aria-pressed="false">
-                  IA
-                </button>
-              </div>
-              <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-mode-hint></p>
-
-              <!-- One worked example per mode. Each loads a picture the
-                   mode visibly succeeds on, with that mode's settings
-                   already applied, because reading what a mode is for is
-                   far less convincing than watching it work. -->
-              <div class="mt-4 border-t border-ink-200 pt-3 dark:border-ink-800">
-                <p class="text-xs font-semibold">¿No sabes cuál usar? Prueba un ejemplo.</p>
-                <div class="mt-2 grid grid-cols-4 gap-1.5">
-                  <button type="button" class="example" data-example="auto">
-                    <img src="../assets/samples/auto.png" alt="Una taza sobre un fondo de estudio liso" loading="lazy" width="440" height="340" />
-                    <span>Automático</span>
-                  </button>
-                  <button type="button" class="example" data-example="color">
-                    <img src="../assets/samples/color.png" alt="Un logotipo plano sobre blanco, con huecos dentro" loading="lazy" width="360" height="360" />
-                    <span>Por color</span>
-                  </button>
-                  <button type="button" class="example" data-example="chroma">
-                    <img src="../assets/samples/chroma.png" alt="Una figura sobre una pantalla verde mal iluminada" loading="lazy" width="400" height="320" />
-                    <span>Pantalla verde</span>
-                  </button>
-                  <button type="button" class="example" data-example="ai">
-                    <img src="../assets/samples/ai.png" alt="Una persona en una habitación desordenada" loading="lazy" width="400" height="330" />
-                    <span>IA</span>
-                  </button>
-                </div>
-                <p class="mt-1.5 text-xs text-ink-500 dark:text-ink-400">Cada uno carga una imagen que ese modo resuelve bien, con sus ajustes ya aplicados.</p>
-              </div>
-
-              <!-- Which model to run. Shown only in AI mode, because it is
-                   meaningless anywhere else. The choice is a correctness
-                   matter rather than a quality dial: the portrait model is
-                   trained on people and returns an empty matte on a photo
-                   with no person in it. -->
-              <div class="mt-3" data-ai-model-picker hidden>
-                <h3 class="text-xs font-bold">Qué modelo</h3>
-                <div class="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Qué modelo">
-                  <button type="button" class="toggle px-2 text-xs" data-ai-model="portrait" aria-pressed="false">
-                    Personas
-                  </button>
-                  <button type="button" class="toggle px-2 text-xs" data-ai-model="general" aria-pressed="true">
-                    Objetos
-                  </button>
-                </div>
-                <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-model-hint></p>
-              </div>
-
-              <!-- Consent gate. The model is several megabytes, so it is never
-                   fetched until someone asks for it in so many words. -->
-              <div class="mt-3 rounded-xl border border-cut-300 bg-cut-50 p-3 dark:border-cut-700 dark:bg-cut-950/40" data-ai-consent hidden>
-                <p class="text-sm font-semibold">¿Activar el modo IA?</p>
-                <p class="mt-1 text-xs text-ink-600 dark:text-ink-300" data-ai-consent-body>Esto descarga el modelo {model} una vez: {size}. Después se guarda en este dispositivo y funciona sin conexión.</p>
-                <p class="mt-1 text-xs text-ink-600 dark:text-ink-300">El modelo viene a tu navegador; tu imagen sigue sin salir de él. No se sube nada en ningún caso.</p>
-                <div class="mt-3 flex gap-2">
-                  <button type="button" class="btn-primary flex-1 text-xs" data-ai-accept>Descargar y activar</button>
-                  <button type="button" class="btn-secondary flex-1 text-xs" data-ai-cancel>Ahora no</button>
-                </div>
-              </div>
-
-              <!-- Download and inference progress. -->
-              <div class="mt-3" data-ai-progress hidden>
-                <p class="text-xs text-ink-600 dark:text-ink-300" data-ai-progress-label></p>
-                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink-200 dark:bg-ink-800">
-                  <div class="h-full rounded-full bg-cut-600 transition-[width] dark:bg-cut-400" data-ai-progress-bar style="width: 0%"></div>
-                </div>
-              </div>
-
-              <!-- Persistent state of the model: ready, failed, or nothing.
-                   Without it there is no way to tell a finished download from
-                   one that never started. -->
-              <p class="mt-2 flex items-start gap-1.5 text-xs" data-ai-status hidden role="status" aria-live="polite">
-                <span data-ai-status-icon aria-hidden="true"></span>
-                <span data-ai-status-text></span>
-              </p>
-
-              <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-note hidden>El modo IA encuentra el sujeto en lugar de comparar colores, así que admite fondos con mucho detalle. Sobre un fondo liso, los modos de color siguen dando un borde más nítido.</p>
+          <!-- Control rail. Tabs rather than a stack: only one group is in
+               use at a time, and stacking them is what pushed export off the
+               bottom of the screen. -->
+          <div class="rail">
+            <div class="tabbar" role="tablist" aria-label="Eliminador de fondos">
+              <button type="button" class="tab" role="tab" data-tab="mode" id="tab-mode" aria-controls="panel-mode" aria-selected="true">Cómo encontrar el fondo</button>
+              <button type="button" class="tab" role="tab" data-tab="adjust" id="tab-adjust" aria-controls="panel-adjust" aria-selected="false" tabindex="-1">Ajustar el recorte</button>
+              <button type="button" class="tab" role="tab" data-tab="brush" id="tab-brush" aria-controls="panel-brush" aria-selected="false" tabindex="-1">Corregir a mano</button>
+              <button type="button" class="tab" role="tab" data-tab="out" id="tab-out" aria-controls="panel-out" aria-selected="false" tabindex="-1">Salida</button>
             </div>
 
-            <div class="card" data-needs-image>
-              <h2 class="text-sm font-bold">Ajustar el recorte</h2>
-
-              <div class="mt-3 space-y-3">
-                <div>
-                  <label class="field-label" for="tolerance">
-                    <span>Tolerancia</span>
-                    <span class="field-value" data-value-of="tolerance"></span>
-                  </label>
-                  <input
-                    id="tolerance"
-                    class="range"
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="1"
-                    data-field="tolerance"
-                  />
-                  <p class="text-xs text-ink-500 dark:text-ink-400">Cuánto puede diferir un píxel y seguir contando como fondo. Súbela si quedan motas; bájala si se está comiendo el sujeto.</p>
-                </div>
-
-                <div>
-                  <label class="field-label" for="softness">
-                    <span>Suavidad del borde</span>
-                    <span class="field-value" data-value-of="softness"></span>
-                  </label>
-                  <input id="softness" class="range" type="range" min="0" max="100" step="1" data-field="softness" />
-                </div>
-
-                <div>
-                  <label class="field-label" for="edgeShift">
-                    <span>Desplazamiento del borde</span>
-                    <span class="field-value" data-value-of="edgeShift"></span>
-                  </label>
-                  <input id="edgeShift" class="range" type="range" min="-5" max="5" step="1" data-field="edgeShift" />
-                  <p class="text-xs text-ink-500 dark:text-ink-400">En negativo encoge el sujeto para eliminar un halo. En positivo lo devuelve.</p>
-                </div>
-
-                <div>
-                  <label class="field-label" for="featherRadius">
-                    <span>Difuminado</span>
-                    <span class="field-value" data-value-of="featherRadius"></span>
-                  </label>
-                  <input
-                    id="featherRadius"
-                    class="range"
-                    type="range"
-                    min="0"
-                    max="8"
-                    step="1"
-                    data-field="featherRadius"
-                  />
-                </div>
-
-                <label class="check">
-                  <input type="checkbox" data-field="contiguous" />
-                  <span>Solo la zona conectada con los bordes</span>
-                </label>
-                <p class="-mt-2 text-xs text-ink-500 dark:text-ink-400">Desactívalo para limpiar el fondo que se ve por los huecos: el interior de una O, el espacio dentro de un asa.</p>
-
-                <label class="check">
-                  <input type="checkbox" data-field="removeSpeckles" />
-                  <span>Quitar motas sueltas</span>
-                </label>
-
-                <label class="check">
-                  <input type="checkbox" data-field="fillHoles" />
-                  <span>Rellenar huecos del sujeto</span>
-                </label>
-
-                <label class="check">
-                  <input type="checkbox" data-field="decontaminate" />
-                  <span>Quitar el borde de color</span>
-                </label>
-                <p class="-mt-2 text-xs text-ink-500 dark:text-ink-400">Separa el fondo antiguo de los píxeles semitransparentes del borde, que es lo que evita el halo blanco o el reborde verde.</p>
-
-                <div>
-                  <label class="field-label" for="despill"><span>Neutralizar el tinte de color</span></label>
-                  <select id="despill" class="select mt-1" data-field="despillChannel">
-                    <option value="">Ninguno</option>
-                    <option value="g">Tinte verde</option>
-                    <option value="b">Tinte azul</option>
-                    <option value="r">Tinte rojo</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="card" data-needs-image>
-              <h2 class="text-sm font-bold">Corregir a mano</h2>
-              <p class="mt-1 text-xs text-ink-500 dark:text-ink-400">Pinta sobre lo que el modo automático no haya acertado. Los trazos sobreviven a cualquier otro cambio, así que puedes seguir ajustando después.</p>
-
-              <div class="mt-3 space-y-3">
-                <label class="check">
-                  <input type="checkbox" data-field="brushErase" data-local="1" />
-                  <span>Borrar (desmarca para restaurar)</span>
-                </label>
-
-                <div>
-                  <label class="field-label" for="brushSize">
-                    <span>Tamaño del pincel</span>
-                    <span class="field-value" data-value-of="brushSize"></span>
-                  </label>
-                  <input
-                    id="brushSize"
-                    class="range"
-                    type="range"
-                    min="2"
-                    max="200"
-                    step="2"
-                    data-field="brushSize"
-                    data-local="1"
-                  />
-                </div>
-
-                <div>
-                  <label class="field-label" for="brushHardness">
-                    <span>Dureza</span>
-                    <span class="field-value" data-value-of="brushHardness"></span>
-                  </label>
-                  <input
-                    id="brushHardness"
-                    class="range"
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="5"
-                    data-field="brushHardness"
-                    data-local="1"
-                  />
-                </div>
-
-                <div class="flex gap-2">
-                  <button type="button" class="btn-secondary flex-1 text-xs" data-undo-stroke>Deshacer trazo</button>
-                  <button type="button" class="btn-secondary flex-1 text-xs" data-clear-strokes>
-                    Borrar trazos
+            <div class="rail-body">
+              <div class="tabpanel" role="tabpanel" id="panel-mode" aria-labelledby="tab-mode" data-tabpanel="mode">
+              <div class="card">
+                <h2 class="text-sm font-bold">Cómo encontrar el fondo</h2>
+                <div class="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Cómo encontrar el fondo">
+                  <button type="button" class="toggle px-2 text-xs" data-mode="auto" aria-pressed="true">
+                    Automático
+                  </button>
+                  <button type="button" class="toggle px-2 text-xs" data-mode="color" aria-pressed="false">
+                    Por color
+                  </button>
+                  <button type="button" class="toggle px-2 text-xs" data-mode="chroma" aria-pressed="false">
+                    Pantalla verde
+                  </button>
+                  <button type="button" class="toggle px-2 text-xs" data-mode="ai" aria-pressed="false">
+                    IA
                   </button>
                 </div>
+                <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-mode-hint></p>
+
+                <!-- One worked example per mode. Each loads a picture the
+                     mode visibly succeeds on, with that mode's settings
+                     already applied, because reading what a mode is for is
+                     far less convincing than watching it work. -->
+                <div class="mt-4 border-t border-ink-200 pt-3 dark:border-ink-800">
+                  <p class="text-xs font-semibold">¿No sabes cuál usar? Prueba un ejemplo.</p>
+                  <div class="mt-2 grid grid-cols-4 gap-1.5">
+                    <button type="button" class="example" data-example="auto">
+                      <img src="../assets/samples/auto.png" alt="Una taza sobre un fondo de estudio liso" loading="lazy" width="440" height="340" />
+                      <span>Automático</span>
+                    </button>
+                    <button type="button" class="example" data-example="color">
+                      <img src="../assets/samples/color.png" alt="Un logotipo plano sobre blanco, con huecos dentro" loading="lazy" width="360" height="360" />
+                      <span>Por color</span>
+                    </button>
+                    <button type="button" class="example" data-example="chroma">
+                      <img src="../assets/samples/chroma.png" alt="Una figura sobre una pantalla verde mal iluminada" loading="lazy" width="400" height="320" />
+                      <span>Pantalla verde</span>
+                    </button>
+                    <button type="button" class="example" data-example="ai">
+                      <img src="../assets/samples/ai.png" alt="Una persona en una habitación desordenada" loading="lazy" width="400" height="330" />
+                      <span>IA</span>
+                    </button>
+                  </div>
+                  <p class="mt-1.5 text-xs text-ink-500 dark:text-ink-400">Cada uno carga una imagen que ese modo resuelve bien, con sus ajustes ya aplicados.</p>
+                </div>
+
+                <!-- Which model to run. Shown only in AI mode, because it is
+                     meaningless anywhere else. The choice is a correctness
+                     matter rather than a quality dial: the portrait model is
+                     trained on people and returns an empty matte on a photo
+                     with no person in it. -->
+                <div class="mt-3" data-ai-model-picker hidden>
+                  <h3 class="text-xs font-bold">Qué modelo</h3>
+                  <div class="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Qué modelo">
+                    <button type="button" class="toggle px-2 text-xs" data-ai-model="portrait" aria-pressed="false">
+                      Personas
+                    </button>
+                    <button type="button" class="toggle px-2 text-xs" data-ai-model="general" aria-pressed="true">
+                      Objetos
+                    </button>
+                    <!-- Hidden until the GPU probe answers. Offering a 114 MB
+                         download on a machine that cannot run it would waste
+                         the download and end in a failure the visitor cannot
+                         act on. app.js unhides it only when WebGPU and JSPI
+                         are both present. -->
+                    <button
+                      type="button"
+                      class="toggle col-span-2 px-2 text-xs"
+                      data-ai-model="quality"
+                      data-ai-needs-gpu
+                      aria-pressed="false"
+                      hidden
+                    >
+                      Máxima calidad
+                    </button>
+                  </div>
+                  <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-model-hint></p>
+                  <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-gpu-note hidden>
+                    La máxima calidad necesita WebGPU, que este navegador no ofrece. Los modelos rápidos siguen funcionando.
+                  </p>
+
+                  <!-- The runtime's own words, for when the friendly sentence is
+                       not enough to work out what happened. -->
+                  <pre
+                    class="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-ink-100 p-2 font-mono text-[10px] leading-snug text-ink-600 dark:bg-ink-900 dark:text-ink-300"
+                    data-ai-detail
+                    hidden
+                  ></pre>
+                </div>
+
+                <!-- Consent gate. The model is several megabytes, so it is never
+                     fetched until someone asks for it in so many words. -->
+                <div class="mt-3 rounded-xl border border-cut-300 bg-cut-50 p-3 dark:border-cut-700 dark:bg-cut-950/40" data-ai-consent hidden>
+                  <p class="text-sm font-semibold">¿Activar el modo IA?</p>
+                  <p class="mt-1 text-xs text-ink-600 dark:text-ink-300" data-ai-consent-body>Esto descarga el modelo {model} una vez: {size}. Después se guarda en este dispositivo y funciona sin conexión.</p>
+                  <p class="mt-1 text-xs text-ink-600 dark:text-ink-300">El modelo viene a tu navegador; tu imagen sigue sin salir de él. No se sube nada en ningún caso.</p>
+                  <div class="mt-3 flex gap-2">
+                    <button type="button" class="btn-primary flex-1 text-xs" data-ai-accept>Descargar y activar</button>
+                    <button type="button" class="btn-secondary flex-1 text-xs" data-ai-cancel>Ahora no</button>
+                  </div>
+                </div>
+
+                <!-- Download and inference progress. -->
+                <div class="mt-3" data-ai-progress hidden>
+                  <p class="text-xs text-ink-600 dark:text-ink-300" data-ai-progress-label></p>
+                  <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink-200 dark:bg-ink-800">
+                    <div class="h-full rounded-full bg-cut-600 transition-[width] dark:bg-cut-400" data-ai-progress-bar style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <!-- Persistent state of the model: ready, failed, or nothing.
+                     Without it there is no way to tell a finished download from
+                     one that never started. -->
+                <p class="mt-2 flex items-start gap-1.5 text-xs" data-ai-status hidden role="status" aria-live="polite">
+                  <span data-ai-status-icon aria-hidden="true"></span>
+                  <span data-ai-status-text></span>
+                </p>
+
+                <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-note hidden>El modo IA encuentra el sujeto en lugar de comparar colores, así que admite fondos con mucho detalle. Sobre un fondo liso, los modos de color siguen dando un borde más nítido.</p>
               </div>
-            </div>
+              </div>
+              <div class="tabpanel" role="tabpanel" id="panel-adjust" aria-labelledby="tab-adjust" data-tabpanel="adjust" hidden>
+              <div class="card" data-needs-image>
+                <h2 class="text-sm font-bold">Ajustar el recorte</h2>
 
-            <div class="card" data-needs-image>
-              <h2 class="text-sm font-bold">Salida</h2>
+                <div class="mt-3 space-y-3">
+                  <div>
+                    <label class="field-label" for="tolerance">
+                      <span>Tolerancia</span>
+                      <span class="field-value" data-value-of="tolerance"></span>
+                    </label>
+                    <input
+                      id="tolerance"
+                      class="range"
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="1"
+                      data-field="tolerance"
+                    />
+                    <p class="text-xs text-ink-500 dark:text-ink-400">Cuánto puede diferir un píxel y seguir contando como fondo. Súbela si quedan motas; bájala si se está comiendo el sujeto.</p>
+                  </div>
 
-              <div class="mt-3 space-y-3">
-                <div>
-                  <p class="field-label"><span>Fondo</span></p>
-                  <div class="mt-2 flex flex-wrap items-center gap-2" data-swatches></div>
-                  <label class="mt-2 flex items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
-                    <input type="color" class="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" data-custom-background />
-                    <span>Color personalizado</span>
+                  <div>
+                    <label class="field-label" for="softness">
+                      <span>Suavidad del borde</span>
+                      <span class="field-value" data-value-of="softness"></span>
+                    </label>
+                    <input id="softness" class="range" type="range" min="0" max="100" step="1" data-field="softness" />
+                  </div>
+
+                  <div>
+                    <label class="field-label" for="edgeShift">
+                      <span>Desplazamiento del borde</span>
+                      <span class="field-value" data-value-of="edgeShift"></span>
+                    </label>
+                    <input id="edgeShift" class="range" type="range" min="-5" max="5" step="1" data-field="edgeShift" />
+                    <p class="text-xs text-ink-500 dark:text-ink-400">En negativo encoge el sujeto para eliminar un halo. En positivo lo devuelve.</p>
+                  </div>
+
+                  <div>
+                    <label class="field-label" for="featherRadius">
+                      <span>Difuminado</span>
+                      <span class="field-value" data-value-of="featherRadius"></span>
+                    </label>
+                    <input
+                      id="featherRadius"
+                      class="range"
+                      type="range"
+                      min="0"
+                      max="8"
+                      step="1"
+                      data-field="featherRadius"
+                    />
+                  </div>
+
+                  <!-- Only meaningful for a model-produced mask, so app.js
+                       shows it in AI mode alone. -->
+                  <div data-ai-only hidden>
+                    <label class="check">
+                      <input type="checkbox" data-field="fineDetail" />
+                      <span>Pelo y detalle fino</span>
+                    </label>
+                    <p class="mt-1 text-xs text-ink-500 dark:text-ink-400">Amplía la búsqueda del borde para recuperar mechones y pelaje en lugar de recortarlos. Con un fondo cargado puede captar textura del fondo: desactívalo si el borde se ve sucio.</p>
+                  </div>
+
+                  <label class="check">
+                    <input type="checkbox" data-field="contiguous" />
+                    <span>Solo la zona conectada con los bordes</span>
                   </label>
+                  <p class="-mt-2 text-xs text-ink-500 dark:text-ink-400">Desactívalo para limpiar el fondo que se ve por los huecos: el interior de una O, el espacio dentro de un asa.</p>
+
+                  <label class="check">
+                    <input type="checkbox" data-field="removeSpeckles" />
+                    <span>Quitar motas sueltas</span>
+                  </label>
+
+                  <label class="check">
+                    <input type="checkbox" data-field="fillHoles" />
+                    <span>Rellenar huecos del sujeto</span>
+                  </label>
+
+                  <label class="check">
+                    <input type="checkbox" data-field="decontaminate" />
+                    <span>Quitar el borde de color</span>
+                  </label>
+                  <p class="-mt-2 text-xs text-ink-500 dark:text-ink-400">Separa el fondo antiguo de los píxeles semitransparentes del borde, que es lo que evita el halo blanco o el reborde verde.</p>
+
+                  <div>
+                    <label class="field-label" for="despill"><span>Neutralizar el tinte de color</span></label>
+                    <select id="despill" class="select mt-1" data-field="despillChannel">
+                      <option value="">Ninguno</option>
+                      <option value="g">Tinte verde</option>
+                      <option value="b">Tinte azul</option>
+                      <option value="r">Tinte rojo</option>
+                    </select>
+                  </div>
                 </div>
+              </div>
+              </div>
+              <div class="tabpanel" role="tabpanel" id="panel-brush" aria-labelledby="tab-brush" data-tabpanel="brush" hidden>
+              <div class="card" data-needs-image>
+                <h2 class="text-sm font-bold">Corregir a mano</h2>
+                <p class="mt-1 text-xs text-ink-500 dark:text-ink-400">Pinta sobre lo que el modo automático no haya acertado. Los trazos sobreviven a cualquier otro cambio, así que puedes seguir ajustando después.</p>
 
-                <label class="check">
-                  <input type="checkbox" data-field="trim" />
-                  <span>Recortar al sujeto</span>
-                </label>
+                <div class="mt-3 space-y-3">
+                  <label class="check">
+                    <input type="checkbox" data-field="brushErase" data-local="1" />
+                    <span>Borrar (desmarca para restaurar)</span>
+                  </label>
 
-                <div>
-                  <label class="field-label" for="exportFormat"><span>Tipo de archivo</span></label>
-                  <select id="exportFormat" class="select mt-1" data-field="exportFormat" data-local="1">
-                    <option value="png">PNG: transparente, sin pérdida</option>
-                    <option value="webp">WebP: transparente, más ligero</option>
-                  </select>
+                  <div>
+                    <label class="field-label" for="brushSize">
+                      <span>Tamaño del pincel</span>
+                      <span class="field-value" data-value-of="brushSize"></span>
+                    </label>
+                    <input
+                      id="brushSize"
+                      class="range"
+                      type="range"
+                      min="2"
+                      max="200"
+                      step="2"
+                      data-field="brushSize"
+                      data-local="1"
+                    />
+                  </div>
+
+                  <div>
+                    <label class="field-label" for="brushHardness">
+                      <span>Dureza</span>
+                      <span class="field-value" data-value-of="brushHardness"></span>
+                    </label>
+                    <input
+                      id="brushHardness"
+                      class="range"
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="5"
+                      data-field="brushHardness"
+                      data-local="1"
+                    />
+                  </div>
+
+                  <div class="flex gap-2">
+                    <button type="button" class="btn-secondary flex-1 text-xs" data-undo-stroke>Deshacer trazo</button>
+                    <button type="button" class="btn-secondary flex-1 text-xs" data-clear-strokes>
+                      Borrar trazos
+                    </button>
+                  </div>
                 </div>
+              </div>
+              </div>
+              <div class="tabpanel" role="tabpanel" id="panel-out" aria-labelledby="tab-out" data-tabpanel="out" hidden>
+              <div class="card" data-needs-image>
+                <h2 class="text-sm font-bold">Salida</h2>
 
-                <button type="button" class="btn-primary w-full" data-download>Descargar imagen</button>
-                <p class="text-center text-xs text-ink-500 dark:text-ink-400" data-status role="status" aria-live="polite"></p>
+                <div class="mt-3 space-y-3">
+                  <div>
+                    <p class="field-label"><span>Fondo</span></p>
+                    <div class="mt-2 flex flex-wrap items-center gap-2" data-swatches></div>
+                    <label class="mt-2 flex items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
+                      <input type="color" class="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" data-custom-background />
+                      <span>Color personalizado</span>
+                    </label>
+                  </div>
 
-                <div class="flex gap-2">
-                  <button type="button" class="btn-ghost flex-1 text-xs" data-reset-settings>Restablecer ajustes</button>
-                  <button type="button" class="btn-ghost flex-1 text-xs" data-clear>Nueva imagen</button>
+                  <label class="check">
+                    <input type="checkbox" data-field="trim" />
+                    <span>Recortar al sujeto</span>
+                  </label>
+
+                  <div>
+                    <label class="field-label" for="exportFormat"><span>Tipo de archivo</span></label>
+                    <select id="exportFormat" class="select mt-1" data-field="exportFormat" data-local="1">
+                      <option value="png">PNG: transparente, sin pérdida</option>
+                      <option value="webp">WebP: transparente, más ligero</option>
+                    </select>
+                  </div>
+
+                  <button type="button" class="btn-primary w-full" data-download>Descargar imagen</button>
+                  <p class="text-center text-xs text-ink-500 dark:text-ink-400" data-status role="status" aria-live="polite"></p>
+
+                  <div class="flex gap-2">
+                    <button type="button" class="btn-ghost flex-1 text-xs" data-reset-settings>Restablecer ajustes</button>
+                    <button type="button" class="btn-ghost flex-1 text-xs" data-clear>Nueva imagen</button>
+                  </div>
                 </div>
+              </div>
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      <!-- Below the tool, not above it. -->
+      <div class="prose-block">
+        <div class="mx-auto max-w-3xl text-center">
+          <h1 class="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">Quita el fondo de una imagen, en tu navegador</h1>
+          <p class="mx-auto mt-3 max-w-2xl text-pretty text-base text-ink-600 dark:text-ink-300">Suelta una imagen y el fondo desaparece. No se sube nada, no hay colas de espera y no hay marca de agua: todo funciona en tu propio dispositivo.</p>
+
+          <ul class="mt-5 flex flex-wrap items-center justify-center gap-2" role="list">
+            <li class="badge">No se sube nada</li>
+            <li class="badge">Sin registro</li>
+            <li class="badge">Funciona sin conexión</li>
+            <li class="badge">Sin marca de agua</li>
+          </ul>
+        </div>
+      </div>
 
       <!-- Internal links. Three families, each a different search intent. -->
       <section class="mt-14" aria-labelledby="links-tools">
@@ -688,7 +759,7 @@
       </div>
     </footer>
 
-    <script type="application/json" id="i18n-dict">{"app.name":"Cutout","app.tagline":"Quita fondos en tu navegador","a11y.skip":"Saltar a la herramienta","a11y.langPicker":"Idioma","a11y.theme":"Cambiar el tema de color","a11y.editor":"Eliminador de fondos","a11y.canvas":"Vista previa de la imagen con el fondo eliminado","a11y.breadcrumb":"Ruta de navegación","common.saved":"Ajustes guardados en este dispositivo","common.notSaved":"Tu navegador bloquea el almacenamiento local, así que los ajustes se perderán al cerrar la pestaña.","common.reset":"Borrar los ajustes guardados","common.faq":"Preguntas frecuentes","compare.showOriginal":"Ver original","compare.showEdited":"Ver resultado","compare.hint":"Alterna entre el original y el resultado. Atajo: C","ai.consentTitle":"¿Activar el modo IA?","ai.consentBody":"Esto descarga el modelo {model} una vez: {size}. Después se guarda en este dispositivo y funciona sin conexión.","ai.modelHeading":"Qué modelo","ai.modelPortrait":"Personas","ai.modelGeneral":"Objetos","ai.hint.portrait":"MODNet, entrenado con personas. Da un borde suave, así que el pelo y las gafas se conservan. Busca una persona, por lo que devolverá un recorte vacío en una foto sin ninguna.","ai.hint.general":"U²-Net, que encuentra lo que destaca. La opción correcta para productos, mascotas, comida y todo lo que no sea una persona.","ai.consentPrivacy":"El modelo viene a tu navegador; tu imagen sigue sin salir de él. No se sube nada en ningún caso.","ai.accept":"Descargar y activar","ai.cancel":"Ahora no","ai.downloading":"Descargando el modelo… {percent}% de {size}","ai.ready":"Modelo listo y guardado en este dispositivo. No se volverá a descargar.","ai.running":"Buscando el sujeto…","ai.failed":"No se pudo cargar el modelo. Comprueba la conexión e inténtalo de nuevo.","ai.note":"El modo IA encuentra el sujeto en lugar de comparar colores, así que admite fondos con mucho detalle. Sobre un fondo liso, los modos de color siguen dando un borde más nítido.","out.heading":"Salida","out.background":"Fondo","out.custom":"Color personalizado","out.transparent":"Transparente","out.trim":"Recortar al sujeto","out.format":"Tipo de archivo","out.png":"PNG: transparente, sin pérdida","out.webp":"WebP: transparente, más ligero","out.download":"Descargar imagen","out.reset":"Restablecer ajustes","out.newImage":"Nueva imagen","out.working":"Procesando a tamaño completo…","out.saved":"Guardado {dimensions} · {size}","pick.none":"Ningún color elegido","info.image":"{name} · {dimensions}","warn.nothing-removed":"No se quitó nada. Sube la tolerancia o elige tú mismo el color del fondo.","warn.everything-removed":"Se quitó casi todo. Baja la tolerancia: el sujeto tiene un color demasiado parecido al del fondo.","warn.busy-background":"El fondo no es un color plano, así que un recorte automático quedará tosco. Elegir un color o usar el pincel dará mejor resultado.","warn.mixed-background":"Se ha quitado un color de fondo, pero parte del fondo es de otro color. Elige ese color con el cuentagotas, o borra el resto con el pincel.","warn.empty":"Esa imagen no tiene píxeles con los que trabajar.","err.tooLarge":"Ese archivo supera los 50 MB. Prueba con una exportación más pequeña de la misma imagen.","err.badType":"Ese tipo de archivo no se puede abrir. Usa PNG, JPG, WebP, GIF, BMP, AVIF o ICO.","err.tooManyPixels":"Esa imagen es demasiado grande para procesarla en una pestaña del navegador. Redúcela e inténtalo de nuevo.","err.decode":"No se pudo leer esa imagen. Puede estar dañada o guardada en un formato que este navegador no admite.","err.unknown":"Algo falló al leer esa imagen.","err.exportFailed":"No se pudo guardar la imagen. Prueba con PNG en lugar de WebP.","foot.privacy":"Cada píxel se procesa en tu navegador. Sin cuenta, sin subidas y sin marca de agua.","foot.tools":"Herramientas","foot.languages":"Idiomas","foot.disclaimer":"El resultado depende de lo distinto que sea tu sujeto respecto al fondo. Esto compara colores; no reconoce objetos.","foot.copyright":"© {year} {name}","foot.legalHeading":"Información del sitio"}</script>
+    <script type="application/json" id="i18n-dict">{"app.name":"Cutout","app.tagline":"Quita fondos en tu navegador","a11y.skip":"Saltar a la herramienta","a11y.langPicker":"Idioma","a11y.theme":"Cambiar el tema de color","a11y.editor":"Eliminador de fondos","a11y.canvas":"Vista previa de la imagen con el fondo eliminado","a11y.breadcrumb":"Ruta de navegación","common.saved":"Ajustes guardados en este dispositivo","common.notSaved":"Tu navegador bloquea el almacenamiento local, así que los ajustes se perderán al cerrar la pestaña.","common.reset":"Borrar los ajustes guardados","common.working":"Eliminando el fondo…","common.faq":"Preguntas frecuentes","compare.showOriginal":"Ver original","compare.showEdited":"Ver resultado","compare.hint":"Alterna entre el original y el resultado. Atajo: C","mode.heading":"Cómo encontrar el fondo","mode.auto":"Automático","mode.color":"Por color","mode.chroma":"Pantalla verde","mode.ai":"IA","ai.consentTitle":"¿Activar el modo IA?","ai.consentBody":"Esto descarga el modelo {model} una vez: {size}. Después se guarda en este dispositivo y funciona sin conexión.","ai.modelHeading":"Qué modelo","ai.modelPortrait":"Personas","ai.modelGeneral":"Objetos","ai.modelQuality":"Máxima calidad","ai.hint.portrait":"MODNet, entrenado con personas. Da un borde suave, así que el pelo y las gafas se conservan. Busca una persona, por lo que devolverá un recorte vacío en una foto sin ninguna.","ai.hint.general":"U²-Net, que encuentra lo que destaca. La opción correcta para productos, mascotas, comida y todo lo que no sea una persona.","ai.hint.quality":"BiRefNet, a 1024×1024: unas diez veces más detalle que los modelos rápidos. Resuelve pelo, pelaje y bordes finos que los otros borran. Requiere un navegador reciente con soporte de GPU y una descarga única de {size}.","ai.gpuRequired":"La máxima calidad necesita WebGPU, que este navegador no ofrece. Los modelos rápidos siguen funcionando.","ai.consentPrivacy":"El modelo viene a tu navegador; tu imagen sigue sin salir de él. No se sube nada en ningún caso.","ai.accept":"Descargar y activar","ai.cancel":"Ahora no","ai.downloading":"Descargando el modelo… {percent}% de {size}","ai.ready":"Modelo listo y guardado en este dispositivo. No se volverá a descargar.","ai.running":"Buscando el sujeto…","ai.failed":"No se pudo cargar el modelo. Comprueba la conexión e inténtalo de nuevo.","ai.gpuCannotRun":"Esta GPU no puede ejecutar el modelo de máxima calidad, así que se usó el modelo rápido. Tu imagen no ha cambiado.","ai.note":"El modo IA encuentra el sujeto en lugar de comparar colores, así que admite fondos con mucho detalle. Sobre un fondo liso, los modos de color siguen dando un borde más nítido.","mode.hint.auto":"Lee el color de los bordes y lo quita. Ideal para un fondo liso: fotos de producto, páginas escaneadas, fotos de estudio.","mode.hint.color":"Eliges un color y desaparece. Ideal para arte plano: logotipos, firmas, capturas. Desactiva la conectividad para limpiar los huecos dentro de las letras.","mode.hint.chroma":"Compara el tono, así que la pantalla iluminada y su sombra se van juntas. Ideal para vídeo y fotos con pantalla verde o azul.","mode.hint.ai":"Encuentra el sujeto en lugar de comparar colores. Ideal para cualquier cosa fotografiada en una habitación real, donde comparar colores no funciona. Elige el modelo según el sujeto.","adjust.heading":"Ajustar el recorte","adjust.tolerance":"Tolerancia","adjust.toleranceHint":"Cuánto puede diferir un píxel y seguir contando como fondo. Súbela si quedan motas; bájala si se está comiendo el sujeto.","adjust.softness":"Suavidad del borde","adjust.edgeShift":"Desplazamiento del borde","adjust.edgeShiftHint":"En negativo encoge el sujeto para eliminar un halo. En positivo lo devuelve.","adjust.feather":"Difuminado","adjust.fineDetail":"Pelo y detalle fino","adjust.fineDetailHint":"Amplía la búsqueda del borde para recuperar mechones y pelaje en lugar de recortarlos. Con un fondo cargado puede captar textura del fondo: desactívalo si el borde se ve sucio.","adjust.contiguous":"Solo la zona conectada con los bordes","adjust.contiguousHint":"Desactívalo para limpiar el fondo que se ve por los huecos: el interior de una O, el espacio dentro de un asa.","adjust.speckles":"Quitar motas sueltas","adjust.holes":"Rellenar huecos del sujeto","adjust.decontaminate":"Quitar el borde de color","adjust.decontaminateHint":"Separa el fondo antiguo de los píxeles semitransparentes del borde, que es lo que evita el halo blanco o el reborde verde.","adjust.despill":"Neutralizar el tinte de color","adjust.despillNone":"Ninguno","adjust.despillGreen":"Tinte verde","adjust.despillBlue":"Tinte azul","adjust.despillRed":"Tinte rojo","out.heading":"Salida","out.background":"Fondo","out.custom":"Color personalizado","out.transparent":"Transparente","out.trim":"Recortar al sujeto","out.format":"Tipo de archivo","out.png":"PNG: transparente, sin pérdida","out.webp":"WebP: transparente, más ligero","out.download":"Descargar imagen","out.reset":"Restablecer ajustes","out.newImage":"Nueva imagen","out.working":"Procesando a tamaño completo…","out.saved":"Guardado {dimensions} · {size}","pick.none":"Ningún color elegido","info.image":"{name} · {dimensions}","warn.nothing-removed":"No se quitó nada. Sube la tolerancia o elige tú mismo el color del fondo.","warn.everything-removed":"Se quitó casi todo. Baja la tolerancia: el sujeto tiene un color demasiado parecido al del fondo.","warn.busy-background":"El fondo no es un color plano, así que un recorte automático quedará tosco. Elegir un color o usar el pincel dará mejor resultado.","warn.mixed-background":"Se ha quitado un color de fondo, pero parte del fondo es de otro color. Elige ese color con el cuentagotas, o borra el resto con el pincel.","warn.empty":"Esa imagen no tiene píxeles con los que trabajar.","err.tooLarge":"Ese archivo supera los 50 MB. Prueba con una exportación más pequeña de la misma imagen.","err.badType":"Ese tipo de archivo no se puede abrir. Usa PNG, JPG, WebP, GIF, BMP, AVIF o ICO.","err.tooManyPixels":"Esa imagen es demasiado grande para procesarla en una pestaña del navegador. Redúcela e inténtalo de nuevo.","err.decode":"No se pudo leer esa imagen. Puede estar dañada o guardada en un formato que este navegador no admite.","err.unknown":"Algo falló al leer esa imagen.","err.exportFailed":"No se pudo guardar la imagen. Prueba con PNG en lugar de WebP.","foot.privacy":"Cada píxel se procesa en tu navegador. Sin cuenta, sin subidas y sin marca de agua.","foot.tools":"Herramientas","foot.languages":"Idiomas","foot.disclaimer":"El resultado depende de lo distinto que sea tu sujeto respecto al fondo. Esto compara colores; no reconoce objetos.","foot.copyright":"© {year} {name}","foot.legalHeading":"Información del sitio"}</script>
     <script type="module" src="../assets/js/app.js"></script>
   </body>
 </html>

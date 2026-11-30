@@ -331,3 +331,245 @@
   text-transform: uppercase;
   opacity: 0.55;
 }
+
+/* ---------------------------------------------------------------------------
+   App shell
+   ---------------------------------------------------------------------------
+   The editor is the product, so it gets the window. The prose that explains
+   it still ships, underneath, where it does not sit between a visitor and the
+   canvas.
+
+   `100dvh` rather than `100vh`: on a phone the dynamic viewport unit accounts
+   for the browser chrome that slides away on scroll, so the workspace does
+   not end up with a toolbar's worth of itself hidden behind the address bar.
+--------------------------------------------------------------------------- */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+.workspace {
+  /* The header is sticky and out of flow for sizing purposes, so its height
+     is subtracted here rather than relying on the flex parent. */
+  min-height: calc(100dvh - var(--app-header, 4rem));
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1rem 1rem;
+}
+
+@media (min-width: 640px) {
+  .workspace {
+    padding: 1rem 1.5rem 1.25rem;
+  }
+}
+
+.workspace-grid {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  /* Below the breakpoint the rail sits under the canvas and the whole thing
+     scrolls, which is the right behaviour on a phone: a 24rem rail beside a
+     canvas would leave neither usable. */
+  min-height: 0;
+}
+
+@media (min-width: 1024px) {
+  .workspace-grid {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    /* Both columns must be allowed to shrink, or a tall panel stretches the
+       row and reintroduces the page scroll this layout exists to remove. */
+    min-height: 0;
+  }
+
+  .workspace-grid > * {
+    min-height: 0;
+  }
+}
+
+/* The canvas column takes the height that is left. */
+.workspace-grid > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.canvas-stage {
+  flex: 1 1 auto;
+  min-height: 16rem;
+}
+
+@media (min-width: 1024px) {
+  .canvas-stage {
+    /* On a wide screen the stage is free to fill; the floor only matters
+       while no image is loaded. */
+    min-height: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Control rail
+--------------------------------------------------------------------------- */
+.rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.75rem;
+}
+
+.tabbar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.875rem;
+  background: theme('colors.ink.100');
+}
+
+:is(.dark) .tabbar {
+  background: theme('colors.ink.900');
+}
+
+.tab {
+  min-height: 2.5rem;
+  border-radius: 0.625rem;
+  padding: 0.375rem 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: theme('colors.ink.600');
+  transition: background-color 120ms, color 120ms;
+  /* Four labels in a 24rem rail: let a long one wrap rather than overflow. */
+  overflow-wrap: anywhere;
+}
+
+:is(.dark) .tab {
+  color: theme('colors.ink.300');
+}
+
+.tab:hover {
+  color: theme('colors.ink.900');
+}
+
+:is(.dark) .tab:hover {
+  color: theme('colors.ink.50');
+}
+
+.tab[aria-selected='true'] {
+  background: theme('colors.white');
+  color: theme('colors.cut.700');
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+:is(.dark) .tab[aria-selected='true'] {
+  background: theme('colors.ink.800');
+  color: theme('colors.cut.300');
+}
+
+/* A tab whose controls need an image reads as inert until one is loaded,
+   rather than silently doing nothing when pressed. */
+.tab[data-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rail-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* The point of the tabs is that the rail does not scroll. A panel that is
+     genuinely taller than the rail -- the adjust panel on a short laptop --
+     scrolls inside itself rather than scrolling the page, so the tab bar and
+     the canvas both stay put. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rail-body .card {
+  /* The card border would double up with the rail's own edge. */
+  height: 100%;
+}
+
+/* ---------------------------------------------------------------------------
+   The prose, now below the tool
+--------------------------------------------------------------------------- */
+.prose-block {
+  padding: 2.5rem 1rem 0;
+  border-top: 1px solid theme('colors.ink.200');
+}
+
+:is(.dark) .prose-block {
+  border-color: theme('colors.ink.800');
+}
+
+@media (min-width: 640px) {
+  .prose-block {
+    padding-inline: 1.5rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Working overlay
+   ---------------------------------------------------------------------------
+   Sits over the canvas instead of replacing it. The photo stays visible
+   underneath, which is the difference between "this is thinking about my
+   picture" and "this is broken".
+
+   Deliberately not a full-screen blocker: the controls stay usable, because
+   a recompute is cheap to cancel and re-request and there is no reason to
+   lock someone out of the panel while one runs.
+--------------------------------------------------------------------------- */
+.busy-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.busy-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 1rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: theme('colors.ink.700');
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+  backdrop-filter: blur(4px);
+}
+
+:is(.dark) .busy-card {
+  color: theme('colors.ink.100');
+  background: rgb(23 23 23 / 0.92);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+}
+
+.busy-spinner {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: busy-spin 700ms linear infinite;
+}
+
+@keyframes busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A spinner is decoration. Anyone who has asked for less motion gets the
+   words without the animation, which carry all of the information. */
+@media (prefers-reduced-motion: reduce) {
+  .busy-spinner {
+    animation: none;
+    border-top-color: currentColor;
+    opacity: 0.5;
+  }
+}

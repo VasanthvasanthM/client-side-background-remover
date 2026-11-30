@@ -8,6 +8,7 @@
 
 import { store } from './store.js';
 import { initChrome } from './chrome.js';
+import { initShell } from './shell.js';
 import { t, applyTranslations, formatBytes, formatDimensions } from './i18n.js';
 import { Editor, ACCEPTED_TYPES } from './editor.js';
 import { parseHex, luminance } from './color.js';
@@ -25,6 +26,9 @@ if (app) boot(app);
 
 function boot(root) {
   initChrome();
+  // Sizes the workspace to the window and wires the control tabs. Runs
+  // before the editor so the rail is laid out before anything measures it.
+  initShell();
 
   const canvas = $('[data-canvas]', root);
   const viewport = $('[data-viewport]', root);
@@ -313,7 +317,36 @@ function boot(root) {
   const modelPicker = $('[data-ai-model-picker]', root);
   const modelHint = $('[data-ai-model-hint]', root);
   const consentBody = $('[data-ai-consent-body]', root);
+  const gpuNote = $('[data-ai-gpu-note]', root);
+  const aiDetail = $('[data-ai-detail]', root);
+  const busyPanel = $('[data-busy]', root);
+  const busyLabel = $('[data-busy-label]', root);
+  const gpuOnlyButtons = $$('[data-ai-needs-gpu]', root);
+  const aiOnlyBlocks = $$('[data-ai-only]', root);
   const aiStatus = $('[data-ai-status]', root);
+
+  /**
+   * Whether this machine can run the GPU-only models.
+   *
+   * Probed once, lazily, and never on the critical path: the answer only
+   * decides whether one extra button is offered. Until it resolves the button
+   * stays hidden, which is the safe default -- showing it and then taking it
+   * away would be worse than showing it a moment late.
+   *
+   * Failing closed on any error matters here. The alternative is offering a
+   * 114 MB download that ends in a session that cannot be created, after the
+   * visitor has already paid for the bytes.
+   */
+  let gpuReady = false;
+  (async () => {
+    try {
+      const { canRunGpuModels } = await import('./ai.js');
+      gpuReady = await canRunGpuModels();
+    } catch {
+      gpuReady = false;
+    }
+    render();
+  })();
   const aiStatusText = $('[data-ai-status-text]', root);
   const aiStatusIcon = $('[data-ai-status-icon]', root);
 
@@ -345,6 +378,13 @@ function boot(root) {
 
   function setAiState(next, detail) {
     aiState = next;
+    // A stale technical detail sitting under a "ready" line is worse than
+    // none, so it is cleared on every state change and re-filled only by the
+    // failure path.
+    if (aiDetail && next !== 'failed') {
+      aiDetail.hidden = true;
+      aiDetail.textContent = '';
+    }
     if (!aiStatus) return;
 
     const label = {
@@ -381,9 +421,62 @@ function boot(root) {
       return true;
     } catch (error) {
       if (progressPanel) progressPanel.hidden = true;
-      setAiState('failed', error?.message);
+      handleAiFailure(error);
       return false;
     }
+  }
+
+  /**
+   * Report a model failure in terms the person can act on.
+   *
+   * Two things were wrong with showing `error.message`. It is ONNX Runtime's
+   * text -- a source path, a line number and an assertion about storage
+   * buffers -- which tells a visitor nothing. And when the cause is that this
+   * device simply cannot run this model, leaving it selected means the next
+   * attempt fails the same way. So a device-capability failure also steps
+   * down to a model that works and says that is what happened.
+   */
+  function handleAiFailure(error) {
+    const code = error?.code || '';
+    const cannotRun =
+      code === 'gpu-limit' || code === 'gpu-memory' || code === 'gpu-failed' || code === 'gpu-no-f16';
+
+    // eslint-disable-next-line no-console
+    if (error) console.error('[ai]', code || 'unclassified', error, error?.detail || '');
+
+    if (cannotRun) {
+      gpuReady = false;
+      if (store.get('aiModel') === 'quality') store.set({ aiModel: 'general' });
+      setAiState('failed', t('ai.gpuCannotRun'));
+      showAiDetail(error);
+      render();
+      return;
+    }
+
+    setAiState('failed', t('ai.failed'));
+    showAiDetail(error);
+  }
+
+  /**
+   * Show what actually went wrong, underneath the sentence a person can act on.
+   *
+   * The first version of the friendly message threw this away, which made the
+   * next failure impossible to diagnose from a screenshot -- the panel said
+   * "failed to run on this GPU" and nothing else, so the only way to learn
+   * anything was to ask someone to open devtools. The runtime's own words and
+   * the adapter summary go here: small, monospaced, and out of the way, but
+   * present.
+   */
+  function showAiDetail(error) {
+    if (!aiDetail) return;
+    const parts = [];
+    if (error?.gpu) parts.push(error.gpu);
+    if (error?.detail) parts.push(error.detail);
+    else if (error?.message) parts.push(error.message);
+
+    const text = parts.join('\n');
+    aiDetail.textContent = text;
+    aiDetail.hidden = !text;
   }
 
   /**
@@ -428,9 +521,17 @@ function boot(root) {
   function renderConsentBody() {
     if (!consentBody) return;
     const model = modelInfo(store.get('aiModel'));
+    // One label key per model. The two-way conditional this replaces
+    // predated the third model and quietly named the wrong one -- a prompt
+    // about a 123 MB download that called it "Objects".
+    const labelKey = {
+      portrait: 'ai.modelPortrait',
+      general: 'ai.modelGeneral',
+      quality: 'ai.modelQuality',
+    }[model.id];
     consentBody.textContent = t('ai.consentBody', {
       size: formatBytes(model.size),
-      model: t(`ai.model${model.id === 'portrait' ? 'Portrait' : 'General'}`),
+      model: labelKey ? t(labelKey) : model.id,
     });
   }
 
@@ -800,12 +901,45 @@ function boot(root) {
     if (statusLine) statusLine.textContent = message;
   }
 
+  /**
+   * Say what the tool is doing while it does it.
+   *
+   * The wording is specific on purpose. "Working" tells a visitor nothing
+   * they cannot see; "Downloading the model, 46%" and "Finding the subject"
+   * tell them whether to wait, and roughly how long for. The first is by far
+   * the longest wait in the app and the only one that has a real percentage,
+   * so it wins when both are true.
+   */
+  function renderBusy() {
+    if (!busyPanel) return;
+
+    const downloading = aiState === 'downloading';
+    const working = editor.busy;
+    const show = Boolean(working || downloading);
+
+    busyPanel.hidden = !show;
+    if (!show) return;
+
+    if (busyLabel) {
+      busyLabel.textContent = downloading
+        ? progressLabel?.textContent || t('ai.downloading', { percent: 0, size: '' })
+        : store.get('mode') === 'ai'
+          ? t('ai.running')
+          : t('common.working');
+    }
+  }
+
   function renderState() {
     const state = store.snapshot();
 
     root.dataset.hasImage = String(editor.hasImage);
     root.dataset.pointerMode = pointerMode;
     root.dataset.mode = state.mode;
+    // Drives the working overlay. `busy` was already maintained by the
+    // editor and read by nothing at all, which is why a multi-second AI pass
+    // looked like a frozen tab.
+    root.dataset.busy = String(editor.busy);
+    renderBusy();
 
     for (const button of $$('[data-mode]', root)) {
       button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
@@ -861,7 +995,19 @@ function boot(root) {
     for (const button of $$('[data-ai-model]', root)) {
       button.setAttribute('aria-pressed', String(button.dataset.aiModel === state.aiModel));
     }
-    if (modelHint) modelHint.textContent = t(`ai.hint.${state.aiModel}`);
+    for (const button of gpuOnlyButtons) button.hidden = !gpuReady;
+    // Say why the option is missing rather than leaving a gap. Only in AI
+    // mode, and only once the probe has actually come back negative.
+    if (gpuNote) gpuNote.hidden = state.mode !== 'ai' || gpuReady;
+    for (const block of aiOnlyBlocks) block.hidden = state.mode !== 'ai';
+    // The quality model's hint quotes its download size, so it needs the
+    // parameter the consent prompt uses. Rendering it without one left a
+    // literal "{size}" on the page.
+    if (modelHint) {
+      modelHint.textContent = t(`ai.hint.${state.aiModel}`, {
+        size: formatBytes(modelInfo(state.aiModel).size),
+      });
+    }
     if (aiStatus && state.mode !== 'ai') aiStatus.hidden = true;
     else if (aiStatus && aiState) aiStatus.hidden = false;
     if (consentPanel) consentPanel.hidden = !consentPending;

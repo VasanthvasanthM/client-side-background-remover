@@ -46,7 +46,7 @@
     <link rel="apple-touch-icon" href="../assets/icon/apple-touch-icon.png" />
     <link rel="manifest" href="../assets/site.webmanifest" />
 
-    <link rel="stylesheet" href="../assets/css/app.css?v=a03d3627" />
+    <link rel="stylesheet" href="../assets/css/app.css?v=ea606369" />
 
     <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebApplication","name":"Cutout","alternateName":"إزالة خلفية الصور — مجاني وخاص ويعمل داخل متصفحك","url":"https://client-side-background-remover.pages.dev/ar/","description":"أزل خلفية أي صورة ونزّلها بصيغة PNG شفافة. كل شيء يجري داخل متصفحك — صورتك لا تُرفع أبدًا. مجاني وبلا تسجيل وبلا علامة مائية.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any browser","browserRequirements":"Requires JavaScript","inLanguage":"ar","isAccessibleForFree":true,"isFamilyFriendly":true,"image":"https://client-side-background-remover.pages.dev/assets/og/cover.png","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":[null,null,null,null],"permissions":"none","storageRequirements":"Local browser storage only"},{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ar","mainEntity":[{"@type":"Question","name":"هل تُرفع صورتي إلى أي مكان؟","acceptedAnswer":{"@type":"Answer","text":"لا. الصفحة لا تملك خادمًا تُرفع إليه أصلًا. المتصفح يفكّ ترميز صورتك، ويعالجها عامل يعمل على جهازك أنت، ثم تُمحى عند إغلاق التبويب. ويمكنك التحقق بنفسك: افتح تبويب الشبكة وأزل خلفية — لن يُرسَل شيء."}},{"@type":"Question","name":"هل هو مجاني فعلًا، وأين العلامة المائية؟","acceptedAnswer":{"@type":"Answer","text":"مجاني، بلا حساب، وبلا حد لعدد الصور، وبلا علامة مائية. الصفحة ملفات ثابتة على استضافة مجانية، فبعد تحميلها لا يبقى ما يُدفع، ومن ثم لا شيء نتقاضاه منك."}},{"@type":"Question","name":"هل يقتطع الشعر من صورة ذات خلفية مزدحمة؟","acceptedAnswer":{"@type":"Answer","text":"لا، وهو يقول ذلك بدل أن يتظاهر. هذه الأداة تعمل بمطابقة الألوان، فهي ممتازة مع خلفية سادة أو شبه سادة — صور المنتجات والشعارات والتواقيع ولقطات الشاشة والشاشات الخضراء — وضعيفة مع موضوع صُوّر أمام مشهد مزدحم. أما الأدوات التي تعالج تلك الحالة فتشغّل شبكة عصبية وتتطلب تنزيل عشرات الميغابايتات من أوزان النموذج أولًا."}},{"@type":"Question","name":"لماذا يبقى خط باهت حول القصاصة؟","acceptedAnswer":{"@type":"Answer","text":"بكسلات الحافة مزيج حقيقي من الموضوع والخلفية، فهي بعد القص ما زالت تحمل لون الخلفية القديمة. اترك «إزالة الحافة الملوّنة» مفعّلًا ويُفَكّ هذا المزيج حسابيًا. وإن بقيت حافة، اخفض إزاحة الحافة درجة أو درجتين لحلقها."}},{"@type":"Question","name":"لماذا يختفي جزء من الموضوع؟","acceptedAnswer":{"@type":"Answer","text":"لأن لونه قريب جدًا من لون الخلفية. اخفض التسامح أولًا؛ فإن خلّف ذلك نقاطًا متناثرة، أبقِه منخفضًا وامسح الباقي بالفرشاة. وفي صورة ذات خلفية فاتحة وموضوع فاتح، يتفوّق التقاط لون الخلفية بدقة على الوضع التلقائي عادةً."}},{"@type":"Question","name":"هل يمكنني استخدام النتائج تجاريًا؟","acceptedAnswer":{"@type":"Answer","text":"نعم. الصورة لك والنتيجة لك، ولا يُشترط أي إسناد. ولا يُضاف شيء إلى الملف."}}]}]</script>
 
@@ -137,24 +137,16 @@
       </div>
     </header>
 
-    <main class="mx-auto max-w-content px-4 pb-16 pt-6 sm:px-6">
-      <div class="mx-auto max-w-3xl text-center">
-        <h1 id="content" class="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">أزل خلفية أي صورة، داخل متصفحك</h1>
-        <p class="mx-auto mt-3 max-w-2xl text-pretty text-base text-ink-600 dark:text-ink-300">أسقط صورة وتنفصل الخلفية. لا شيء يُرفع، ولا طابور انتظار، ولا علامة مائية — كل ذلك يجري على جهازك أنت.</p>
-
-        <ul class="mt-5 flex flex-wrap items-center justify-center gap-2" role="list">
-          <li class="badge">لا شيء يُرفع</li>
-          <li class="badge">بلا تسجيل</li>
-          <li class="badge">يعمل دون اتصال</li>
-          <li class="badge">بلا علامة مائية</li>
-        </ul>
-      </div>
+    <!-- The app shell. A tool fills the window; the prose that explains it
+         sits underneath, where it does not stand between a visitor and the
+         canvas. -->
+    <main class="app-shell" id="content">
 
       <!-- The editor. data-has-image and data-pointer-mode are set by app.js
            and drive every disabled/cursor state in CSS, so there is no
            class-juggling in JavaScript. -->
-      <section class="mt-8" data-app data-has-image="false" data-pointer-mode="none" aria-label="أداة إزالة الخلفية">
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <section class="workspace" data-app data-has-image="false" data-pointer-mode="none" aria-label="أداة إزالة الخلفية">
+        <div class="workspace-grid">
           <!-- Canvas column -->
           <div class="flex flex-col gap-3">
             <div
@@ -179,6 +171,17 @@
               <!-- Follows the pointer at the brush's real on-screen size, so
                    the radius is visible before committing a stroke. -->
               <div class="brush-cursor" data-brush-cursor hidden aria-hidden="true"></div>
+
+              <!-- Working overlay. Sits over the canvas rather than replacing
+                   it, so the photo stays visible underneath while the cutout
+                   is computed. `aria-live` announces it once rather than on
+                   every repaint. -->
+              <div class="busy-overlay" data-busy hidden>
+                <div class="busy-card" role="status" aria-live="polite">
+                  <span class="busy-spinner" aria-hidden="true"></span>
+                  <span data-busy-label></span>
+                </div>
+              </div>
 
               <!-- The empty state sits on top of the canvas and is hidden the
                    moment an image loads, via the data-has-image attribute. -->
@@ -246,280 +249,348 @@
           </div>
 
           <!-- Controls column -->
-          <div class="flex flex-col gap-4">
-            <div class="card">
-              <h2 class="text-sm font-bold">كيف تُحدَّد الخلفية</h2>
-              <div class="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="كيف تُحدَّد الخلفية">
-                <button type="button" class="toggle px-2 text-xs" data-mode="auto" aria-pressed="true">
-                  تلقائي
-                </button>
-                <button type="button" class="toggle px-2 text-xs" data-mode="color" aria-pressed="false">
-                  حسب اللون
-                </button>
-                <button type="button" class="toggle px-2 text-xs" data-mode="chroma" aria-pressed="false">
-                  شاشة خضراء
-                </button>
-                <button type="button" class="toggle px-2 text-xs" data-mode="ai" aria-pressed="false">
-                  الذكاء الاصطناعي
-                </button>
-              </div>
-              <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-mode-hint></p>
-
-              <!-- One worked example per mode. Each loads a picture the
-                   mode visibly succeeds on, with that mode's settings
-                   already applied, because reading what a mode is for is
-                   far less convincing than watching it work. -->
-              <div class="mt-4 border-t border-ink-200 pt-3 dark:border-ink-800">
-                <p class="text-xs font-semibold">لا تدري أيّها تستخدم؟ جرّب مثالًا.</p>
-                <div class="mt-2 grid grid-cols-4 gap-1.5">
-                  <button type="button" class="example" data-example="auto">
-                    <img src="../assets/samples/auto.png" alt="كوب على خلفية استوديو سادة" loading="lazy" width="440" height="340" />
-                    <span>تلقائي</span>
-                  </button>
-                  <button type="button" class="example" data-example="color">
-                    <img src="../assets/samples/color.png" alt="شعار مسطح على أبيض، بداخله فجوات" loading="lazy" width="360" height="360" />
-                    <span>حسب اللون</span>
-                  </button>
-                  <button type="button" class="example" data-example="chroma">
-                    <img src="../assets/samples/chroma.png" alt="شخص أمام شاشة خضراء غير متساوية الإضاءة" loading="lazy" width="400" height="320" />
-                    <span>شاشة خضراء</span>
-                  </button>
-                  <button type="button" class="example" data-example="ai">
-                    <img src="../assets/samples/ai.png" alt="شخص في غرفة مزدحمة" loading="lazy" width="400" height="330" />
-                    <span>الذكاء الاصطناعي</span>
-                  </button>
-                </div>
-                <p class="mt-1.5 text-xs text-ink-500 dark:text-ink-400">كل مثال يفتح صورة يتقنها ذلك الوضع، وإعداداته مطبّقة سلفًا.</p>
-              </div>
-
-              <!-- Which model to run. Shown only in AI mode, because it is
-                   meaningless anywhere else. The choice is a correctness
-                   matter rather than a quality dial: the portrait model is
-                   trained on people and returns an empty matte on a photo
-                   with no person in it. -->
-              <div class="mt-3" data-ai-model-picker hidden>
-                <h3 class="text-xs font-bold">أي نموذج</h3>
-                <div class="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="أي نموذج">
-                  <button type="button" class="toggle px-2 text-xs" data-ai-model="portrait" aria-pressed="false">
-                    أشخاص
-                  </button>
-                  <button type="button" class="toggle px-2 text-xs" data-ai-model="general" aria-pressed="true">
-                    أشياء
-                  </button>
-                </div>
-                <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-model-hint></p>
-              </div>
-
-              <!-- Consent gate. The model is several megabytes, so it is never
-                   fetched until someone asks for it in so many words. -->
-              <div class="mt-3 rounded-xl border border-cut-300 bg-cut-50 p-3 dark:border-cut-700 dark:bg-cut-950/40" data-ai-consent hidden>
-                <p class="text-sm font-semibold">تفعيل وضع الذكاء الاصطناعي؟</p>
-                <p class="mt-1 text-xs text-ink-600 dark:text-ink-300" data-ai-consent-body>سيؤدي هذا إلى تنزيل نموذج {model} مرة واحدة — {size}. بعد ذلك يُخزَّن على هذا الجهاز ويعمل دون اتصال.</p>
-                <p class="mt-1 text-xs text-ink-600 dark:text-ink-300">النموذج هو ما يأتي إلى متصفحك؛ أما صورتك فلا تغادره. ولا شيء يُرفع في الحالتين.</p>
-                <div class="mt-3 flex gap-2">
-                  <button type="button" class="btn-primary flex-1 text-xs" data-ai-accept>نزّل وفعّل</button>
-                  <button type="button" class="btn-secondary flex-1 text-xs" data-ai-cancel>ليس الآن</button>
-                </div>
-              </div>
-
-              <!-- Download and inference progress. -->
-              <div class="mt-3" data-ai-progress hidden>
-                <p class="text-xs text-ink-600 dark:text-ink-300" data-ai-progress-label></p>
-                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink-200 dark:bg-ink-800">
-                  <div class="h-full rounded-full bg-cut-600 transition-[width] dark:bg-cut-400" data-ai-progress-bar style="width: 0%"></div>
-                </div>
-              </div>
-
-              <!-- Persistent state of the model: ready, failed, or nothing.
-                   Without it there is no way to tell a finished download from
-                   one that never started. -->
-              <p class="mt-2 flex items-start gap-1.5 text-xs" data-ai-status hidden role="status" aria-live="polite">
-                <span data-ai-status-icon aria-hidden="true"></span>
-                <span data-ai-status-text></span>
-              </p>
-
-              <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-note hidden>يجد وضع الذكاء الاصطناعي الهدف بدل مطابقة الألوان، فيتعامل مع الخلفيات المزدحمة. على خلفية سادة تبقى أوضاع الألوان أدق حافة.</p>
+          <!-- Control rail. Tabs rather than a stack: only one group is in
+               use at a time, and stacking them is what pushed export off the
+               bottom of the screen. -->
+          <div class="rail">
+            <div class="tabbar" role="tablist" aria-label="أداة إزالة الخلفية">
+              <button type="button" class="tab" role="tab" data-tab="mode" id="tab-mode" aria-controls="panel-mode" aria-selected="true">كيف تُحدَّد الخلفية</button>
+              <button type="button" class="tab" role="tab" data-tab="adjust" id="tab-adjust" aria-controls="panel-adjust" aria-selected="false" tabindex="-1">ضبط القص</button>
+              <button type="button" class="tab" role="tab" data-tab="brush" id="tab-brush" aria-controls="panel-brush" aria-selected="false" tabindex="-1">التصحيح يدويًا</button>
+              <button type="button" class="tab" role="tab" data-tab="out" id="tab-out" aria-controls="panel-out" aria-selected="false" tabindex="-1">الإخراج</button>
             </div>
 
-            <div class="card" data-needs-image>
-              <h2 class="text-sm font-bold">ضبط القص</h2>
-
-              <div class="mt-3 space-y-3">
-                <div>
-                  <label class="field-label" for="tolerance">
-                    <span>التسامح</span>
-                    <span class="field-value" data-value-of="tolerance"></span>
-                  </label>
-                  <input
-                    id="tolerance"
-                    class="range"
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="1"
-                    data-field="tolerance"
-                  />
-                  <p class="text-xs text-ink-500 dark:text-ink-400">كم يمكن أن يختلف البكسل ويظل محسوبًا خلفية. ارفعه إن بقيت نقاط متناثرة، واخفضه إن بدأ الموضوع نفسه يُؤكل.</p>
-                </div>
-
-                <div>
-                  <label class="field-label" for="softness">
-                    <span>نعومة الحافة</span>
-                    <span class="field-value" data-value-of="softness"></span>
-                  </label>
-                  <input id="softness" class="range" type="range" min="0" max="100" step="1" data-field="softness" />
-                </div>
-
-                <div>
-                  <label class="field-label" for="edgeShift">
-                    <span>إزاحة الحافة</span>
-                    <span class="field-value" data-value-of="edgeShift"></span>
-                  </label>
-                  <input id="edgeShift" class="range" type="range" min="-5" max="5" step="1" data-field="edgeShift" />
-                  <p class="text-xs text-ink-500 dark:text-ink-400">السالب يقلّص الموضوع ليقطع الهالة. والموجب يعيده.</p>
-                </div>
-
-                <div>
-                  <label class="field-label" for="featherRadius">
-                    <span>التنعيم</span>
-                    <span class="field-value" data-value-of="featherRadius"></span>
-                  </label>
-                  <input
-                    id="featherRadius"
-                    class="range"
-                    type="range"
-                    min="0"
-                    max="8"
-                    step="1"
-                    data-field="featherRadius"
-                  />
-                </div>
-
-                <label class="check">
-                  <input type="checkbox" data-field="contiguous" />
-                  <span>المنطقة المتصلة بالحواف فقط</span>
-                </label>
-                <p class="-mt-2 text-xs text-ink-500 dark:text-ink-400">أوقفه لتنظيف الخلفية الظاهرة من الفجوات — داخل حرف O، والفراغ داخل المقبض.</p>
-
-                <label class="check">
-                  <input type="checkbox" data-field="removeSpeckles" />
-                  <span>إزالة النقاط المتناثرة</span>
-                </label>
-
-                <label class="check">
-                  <input type="checkbox" data-field="fillHoles" />
-                  <span>ملء الثقوب داخل الموضوع</span>
-                </label>
-
-                <label class="check">
-                  <input type="checkbox" data-field="decontaminate" />
-                  <span>إزالة الحافة الملوّنة</span>
-                </label>
-                <p class="-mt-2 text-xs text-ink-500 dark:text-ink-400">يفصل لون الخلفية القديمة عن بكسلات الحافة نصف الشفافة، وهو ما يمنع الهالة البيضاء أو الحافة الخضراء.</p>
-
-                <div>
-                  <label class="field-label" for="despill"><span>تحييد مسحة اللون</span></label>
-                  <select id="despill" class="select mt-1" data-field="despillChannel">
-                    <option value="">بلا</option>
-                    <option value="g">مسحة خضراء</option>
-                    <option value="b">مسحة زرقاء</option>
-                    <option value="r">مسحة حمراء</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="card" data-needs-image>
-              <h2 class="text-sm font-bold">التصحيح يدويًا</h2>
-              <p class="mt-1 text-xs text-ink-500 dark:text-ink-400">مرّر الفرشاة على ما أخطأت فيه المعالجة التلقائية. تبقى اللمسات سليمة بعد أي تغيير آخر، فيمكنك مواصلة الضبط بعدها.</p>
-
-              <div class="mt-3 space-y-3">
-                <label class="check">
-                  <input type="checkbox" data-field="brushErase" data-local="1" />
-                  <span>محو (ألغِ التحديد للاستعادة)</span>
-                </label>
-
-                <div>
-                  <label class="field-label" for="brushSize">
-                    <span>حجم الفرشاة</span>
-                    <span class="field-value" data-value-of="brushSize"></span>
-                  </label>
-                  <input
-                    id="brushSize"
-                    class="range"
-                    type="range"
-                    min="2"
-                    max="200"
-                    step="2"
-                    data-field="brushSize"
-                    data-local="1"
-                  />
-                </div>
-
-                <div>
-                  <label class="field-label" for="brushHardness">
-                    <span>الصلابة</span>
-                    <span class="field-value" data-value-of="brushHardness"></span>
-                  </label>
-                  <input
-                    id="brushHardness"
-                    class="range"
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="5"
-                    data-field="brushHardness"
-                    data-local="1"
-                  />
-                </div>
-
-                <div class="flex gap-2">
-                  <button type="button" class="btn-secondary flex-1 text-xs" data-undo-stroke>تراجع عن اللمسة</button>
-                  <button type="button" class="btn-secondary flex-1 text-xs" data-clear-strokes>
-                    مسح اللمسات
+            <div class="rail-body">
+              <div class="tabpanel" role="tabpanel" id="panel-mode" aria-labelledby="tab-mode" data-tabpanel="mode">
+              <div class="card">
+                <h2 class="text-sm font-bold">كيف تُحدَّد الخلفية</h2>
+                <div class="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="كيف تُحدَّد الخلفية">
+                  <button type="button" class="toggle px-2 text-xs" data-mode="auto" aria-pressed="true">
+                    تلقائي
+                  </button>
+                  <button type="button" class="toggle px-2 text-xs" data-mode="color" aria-pressed="false">
+                    حسب اللون
+                  </button>
+                  <button type="button" class="toggle px-2 text-xs" data-mode="chroma" aria-pressed="false">
+                    شاشة خضراء
+                  </button>
+                  <button type="button" class="toggle px-2 text-xs" data-mode="ai" aria-pressed="false">
+                    الذكاء الاصطناعي
                   </button>
                 </div>
+                <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-mode-hint></p>
+
+                <!-- One worked example per mode. Each loads a picture the
+                     mode visibly succeeds on, with that mode's settings
+                     already applied, because reading what a mode is for is
+                     far less convincing than watching it work. -->
+                <div class="mt-4 border-t border-ink-200 pt-3 dark:border-ink-800">
+                  <p class="text-xs font-semibold">لا تدري أيّها تستخدم؟ جرّب مثالًا.</p>
+                  <div class="mt-2 grid grid-cols-4 gap-1.5">
+                    <button type="button" class="example" data-example="auto">
+                      <img src="../assets/samples/auto.png" alt="كوب على خلفية استوديو سادة" loading="lazy" width="440" height="340" />
+                      <span>تلقائي</span>
+                    </button>
+                    <button type="button" class="example" data-example="color">
+                      <img src="../assets/samples/color.png" alt="شعار مسطح على أبيض، بداخله فجوات" loading="lazy" width="360" height="360" />
+                      <span>حسب اللون</span>
+                    </button>
+                    <button type="button" class="example" data-example="chroma">
+                      <img src="../assets/samples/chroma.png" alt="شخص أمام شاشة خضراء غير متساوية الإضاءة" loading="lazy" width="400" height="320" />
+                      <span>شاشة خضراء</span>
+                    </button>
+                    <button type="button" class="example" data-example="ai">
+                      <img src="../assets/samples/ai.png" alt="شخص في غرفة مزدحمة" loading="lazy" width="400" height="330" />
+                      <span>الذكاء الاصطناعي</span>
+                    </button>
+                  </div>
+                  <p class="mt-1.5 text-xs text-ink-500 dark:text-ink-400">كل مثال يفتح صورة يتقنها ذلك الوضع، وإعداداته مطبّقة سلفًا.</p>
+                </div>
+
+                <!-- Which model to run. Shown only in AI mode, because it is
+                     meaningless anywhere else. The choice is a correctness
+                     matter rather than a quality dial: the portrait model is
+                     trained on people and returns an empty matte on a photo
+                     with no person in it. -->
+                <div class="mt-3" data-ai-model-picker hidden>
+                  <h3 class="text-xs font-bold">أي نموذج</h3>
+                  <div class="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="أي نموذج">
+                    <button type="button" class="toggle px-2 text-xs" data-ai-model="portrait" aria-pressed="false">
+                      أشخاص
+                    </button>
+                    <button type="button" class="toggle px-2 text-xs" data-ai-model="general" aria-pressed="true">
+                      أشياء
+                    </button>
+                    <!-- Hidden until the GPU probe answers. Offering a 114 MB
+                         download on a machine that cannot run it would waste
+                         the download and end in a failure the visitor cannot
+                         act on. app.js unhides it only when WebGPU and JSPI
+                         are both present. -->
+                    <button
+                      type="button"
+                      class="toggle col-span-2 px-2 text-xs"
+                      data-ai-model="quality"
+                      data-ai-needs-gpu
+                      aria-pressed="false"
+                      hidden
+                    >
+                      أعلى جودة
+                    </button>
+                  </div>
+                  <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-model-hint></p>
+                  <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-gpu-note hidden>
+                    تتطلب أعلى جودة تقنية WebGPU غير المتوفرة في هذا المتصفح. النماذج السريعة ما زالت تعمل.
+                  </p>
+
+                  <!-- The runtime's own words, for when the friendly sentence is
+                       not enough to work out what happened. -->
+                  <pre
+                    class="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-ink-100 p-2 font-mono text-[10px] leading-snug text-ink-600 dark:bg-ink-900 dark:text-ink-300"
+                    data-ai-detail
+                    hidden
+                  ></pre>
+                </div>
+
+                <!-- Consent gate. The model is several megabytes, so it is never
+                     fetched until someone asks for it in so many words. -->
+                <div class="mt-3 rounded-xl border border-cut-300 bg-cut-50 p-3 dark:border-cut-700 dark:bg-cut-950/40" data-ai-consent hidden>
+                  <p class="text-sm font-semibold">تفعيل وضع الذكاء الاصطناعي؟</p>
+                  <p class="mt-1 text-xs text-ink-600 dark:text-ink-300" data-ai-consent-body>سيؤدي هذا إلى تنزيل نموذج {model} مرة واحدة — {size}. بعد ذلك يُخزَّن على هذا الجهاز ويعمل دون اتصال.</p>
+                  <p class="mt-1 text-xs text-ink-600 dark:text-ink-300">النموذج هو ما يأتي إلى متصفحك؛ أما صورتك فلا تغادره. ولا شيء يُرفع في الحالتين.</p>
+                  <div class="mt-3 flex gap-2">
+                    <button type="button" class="btn-primary flex-1 text-xs" data-ai-accept>نزّل وفعّل</button>
+                    <button type="button" class="btn-secondary flex-1 text-xs" data-ai-cancel>ليس الآن</button>
+                  </div>
+                </div>
+
+                <!-- Download and inference progress. -->
+                <div class="mt-3" data-ai-progress hidden>
+                  <p class="text-xs text-ink-600 dark:text-ink-300" data-ai-progress-label></p>
+                  <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink-200 dark:bg-ink-800">
+                    <div class="h-full rounded-full bg-cut-600 transition-[width] dark:bg-cut-400" data-ai-progress-bar style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <!-- Persistent state of the model: ready, failed, or nothing.
+                     Without it there is no way to tell a finished download from
+                     one that never started. -->
+                <p class="mt-2 flex items-start gap-1.5 text-xs" data-ai-status hidden role="status" aria-live="polite">
+                  <span data-ai-status-icon aria-hidden="true"></span>
+                  <span data-ai-status-text></span>
+                </p>
+
+                <p class="mt-2 text-xs text-ink-500 dark:text-ink-400" data-ai-note hidden>يجد وضع الذكاء الاصطناعي الهدف بدل مطابقة الألوان، فيتعامل مع الخلفيات المزدحمة. على خلفية سادة تبقى أوضاع الألوان أدق حافة.</p>
               </div>
-            </div>
+              </div>
+              <div class="tabpanel" role="tabpanel" id="panel-adjust" aria-labelledby="tab-adjust" data-tabpanel="adjust" hidden>
+              <div class="card" data-needs-image>
+                <h2 class="text-sm font-bold">ضبط القص</h2>
 
-            <div class="card" data-needs-image>
-              <h2 class="text-sm font-bold">الإخراج</h2>
+                <div class="mt-3 space-y-3">
+                  <div>
+                    <label class="field-label" for="tolerance">
+                      <span>التسامح</span>
+                      <span class="field-value" data-value-of="tolerance"></span>
+                    </label>
+                    <input
+                      id="tolerance"
+                      class="range"
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="1"
+                      data-field="tolerance"
+                    />
+                    <p class="text-xs text-ink-500 dark:text-ink-400">كم يمكن أن يختلف البكسل ويظل محسوبًا خلفية. ارفعه إن بقيت نقاط متناثرة، واخفضه إن بدأ الموضوع نفسه يُؤكل.</p>
+                  </div>
 
-              <div class="mt-3 space-y-3">
-                <div>
-                  <p class="field-label"><span>الخلفية</span></p>
-                  <div class="mt-2 flex flex-wrap items-center gap-2" data-swatches></div>
-                  <label class="mt-2 flex items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
-                    <input type="color" class="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" data-custom-background />
-                    <span>لون مخصص</span>
+                  <div>
+                    <label class="field-label" for="softness">
+                      <span>نعومة الحافة</span>
+                      <span class="field-value" data-value-of="softness"></span>
+                    </label>
+                    <input id="softness" class="range" type="range" min="0" max="100" step="1" data-field="softness" />
+                  </div>
+
+                  <div>
+                    <label class="field-label" for="edgeShift">
+                      <span>إزاحة الحافة</span>
+                      <span class="field-value" data-value-of="edgeShift"></span>
+                    </label>
+                    <input id="edgeShift" class="range" type="range" min="-5" max="5" step="1" data-field="edgeShift" />
+                    <p class="text-xs text-ink-500 dark:text-ink-400">السالب يقلّص الموضوع ليقطع الهالة. والموجب يعيده.</p>
+                  </div>
+
+                  <div>
+                    <label class="field-label" for="featherRadius">
+                      <span>التنعيم</span>
+                      <span class="field-value" data-value-of="featherRadius"></span>
+                    </label>
+                    <input
+                      id="featherRadius"
+                      class="range"
+                      type="range"
+                      min="0"
+                      max="8"
+                      step="1"
+                      data-field="featherRadius"
+                    />
+                  </div>
+
+                  <!-- Only meaningful for a model-produced mask, so app.js
+                       shows it in AI mode alone. -->
+                  <div data-ai-only hidden>
+                    <label class="check">
+                      <input type="checkbox" data-field="fineDetail" />
+                      <span>الشعر والتفاصيل الدقيقة</span>
+                    </label>
+                    <p class="mt-1 text-xs text-ink-500 dark:text-ink-400">يوسّع البحث عن الحواف لاستعادة الخصلات والفراء بدلًا من قصّها. على خلفية مزدحمة قد يلتقط نسيج الخلفية — أوقفه إذا بدت الحافة مشوشة.</p>
+                  </div>
+
+                  <label class="check">
+                    <input type="checkbox" data-field="contiguous" />
+                    <span>المنطقة المتصلة بالحواف فقط</span>
                   </label>
+                  <p class="-mt-2 text-xs text-ink-500 dark:text-ink-400">أوقفه لتنظيف الخلفية الظاهرة من الفجوات — داخل حرف O، والفراغ داخل المقبض.</p>
+
+                  <label class="check">
+                    <input type="checkbox" data-field="removeSpeckles" />
+                    <span>إزالة النقاط المتناثرة</span>
+                  </label>
+
+                  <label class="check">
+                    <input type="checkbox" data-field="fillHoles" />
+                    <span>ملء الثقوب داخل الموضوع</span>
+                  </label>
+
+                  <label class="check">
+                    <input type="checkbox" data-field="decontaminate" />
+                    <span>إزالة الحافة الملوّنة</span>
+                  </label>
+                  <p class="-mt-2 text-xs text-ink-500 dark:text-ink-400">يفصل لون الخلفية القديمة عن بكسلات الحافة نصف الشفافة، وهو ما يمنع الهالة البيضاء أو الحافة الخضراء.</p>
+
+                  <div>
+                    <label class="field-label" for="despill"><span>تحييد مسحة اللون</span></label>
+                    <select id="despill" class="select mt-1" data-field="despillChannel">
+                      <option value="">بلا</option>
+                      <option value="g">مسحة خضراء</option>
+                      <option value="b">مسحة زرقاء</option>
+                      <option value="r">مسحة حمراء</option>
+                    </select>
+                  </div>
                 </div>
+              </div>
+              </div>
+              <div class="tabpanel" role="tabpanel" id="panel-brush" aria-labelledby="tab-brush" data-tabpanel="brush" hidden>
+              <div class="card" data-needs-image>
+                <h2 class="text-sm font-bold">التصحيح يدويًا</h2>
+                <p class="mt-1 text-xs text-ink-500 dark:text-ink-400">مرّر الفرشاة على ما أخطأت فيه المعالجة التلقائية. تبقى اللمسات سليمة بعد أي تغيير آخر، فيمكنك مواصلة الضبط بعدها.</p>
 
-                <label class="check">
-                  <input type="checkbox" data-field="trim" />
-                  <span>القص حتى الموضوع</span>
-                </label>
+                <div class="mt-3 space-y-3">
+                  <label class="check">
+                    <input type="checkbox" data-field="brushErase" data-local="1" />
+                    <span>محو (ألغِ التحديد للاستعادة)</span>
+                  </label>
 
-                <div>
-                  <label class="field-label" for="exportFormat"><span>نوع الملف</span></label>
-                  <select id="exportFormat" class="select mt-1" data-field="exportFormat" data-local="1">
-                    <option value="png">PNG — شفاف وبلا فقد في الجودة</option>
-                    <option value="webp">WebP — شفاف وأصغر حجمًا</option>
-                  </select>
+                  <div>
+                    <label class="field-label" for="brushSize">
+                      <span>حجم الفرشاة</span>
+                      <span class="field-value" data-value-of="brushSize"></span>
+                    </label>
+                    <input
+                      id="brushSize"
+                      class="range"
+                      type="range"
+                      min="2"
+                      max="200"
+                      step="2"
+                      data-field="brushSize"
+                      data-local="1"
+                    />
+                  </div>
+
+                  <div>
+                    <label class="field-label" for="brushHardness">
+                      <span>الصلابة</span>
+                      <span class="field-value" data-value-of="brushHardness"></span>
+                    </label>
+                    <input
+                      id="brushHardness"
+                      class="range"
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="5"
+                      data-field="brushHardness"
+                      data-local="1"
+                    />
+                  </div>
+
+                  <div class="flex gap-2">
+                    <button type="button" class="btn-secondary flex-1 text-xs" data-undo-stroke>تراجع عن اللمسة</button>
+                    <button type="button" class="btn-secondary flex-1 text-xs" data-clear-strokes>
+                      مسح اللمسات
+                    </button>
+                  </div>
                 </div>
+              </div>
+              </div>
+              <div class="tabpanel" role="tabpanel" id="panel-out" aria-labelledby="tab-out" data-tabpanel="out" hidden>
+              <div class="card" data-needs-image>
+                <h2 class="text-sm font-bold">الإخراج</h2>
 
-                <button type="button" class="btn-primary w-full" data-download>تنزيل الصورة</button>
-                <p class="text-center text-xs text-ink-500 dark:text-ink-400" data-status role="status" aria-live="polite"></p>
+                <div class="mt-3 space-y-3">
+                  <div>
+                    <p class="field-label"><span>الخلفية</span></p>
+                    <div class="mt-2 flex flex-wrap items-center gap-2" data-swatches></div>
+                    <label class="mt-2 flex items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
+                      <input type="color" class="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" data-custom-background />
+                      <span>لون مخصص</span>
+                    </label>
+                  </div>
 
-                <div class="flex gap-2">
-                  <button type="button" class="btn-ghost flex-1 text-xs" data-reset-settings>إعادة تعيين الإعدادات</button>
-                  <button type="button" class="btn-ghost flex-1 text-xs" data-clear>صورة جديدة</button>
+                  <label class="check">
+                    <input type="checkbox" data-field="trim" />
+                    <span>القص حتى الموضوع</span>
+                  </label>
+
+                  <div>
+                    <label class="field-label" for="exportFormat"><span>نوع الملف</span></label>
+                    <select id="exportFormat" class="select mt-1" data-field="exportFormat" data-local="1">
+                      <option value="png">PNG — شفاف وبلا فقد في الجودة</option>
+                      <option value="webp">WebP — شفاف وأصغر حجمًا</option>
+                    </select>
+                  </div>
+
+                  <button type="button" class="btn-primary w-full" data-download>تنزيل الصورة</button>
+                  <p class="text-center text-xs text-ink-500 dark:text-ink-400" data-status role="status" aria-live="polite"></p>
+
+                  <div class="flex gap-2">
+                    <button type="button" class="btn-ghost flex-1 text-xs" data-reset-settings>إعادة تعيين الإعدادات</button>
+                    <button type="button" class="btn-ghost flex-1 text-xs" data-clear>صورة جديدة</button>
+                  </div>
                 </div>
+              </div>
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      <!-- Below the tool, not above it. -->
+      <div class="prose-block">
+        <div class="mx-auto max-w-3xl text-center">
+          <h1 class="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">أزل خلفية أي صورة، داخل متصفحك</h1>
+          <p class="mx-auto mt-3 max-w-2xl text-pretty text-base text-ink-600 dark:text-ink-300">أسقط صورة وتنفصل الخلفية. لا شيء يُرفع، ولا طابور انتظار، ولا علامة مائية — كل ذلك يجري على جهازك أنت.</p>
+
+          <ul class="mt-5 flex flex-wrap items-center justify-center gap-2" role="list">
+            <li class="badge">لا شيء يُرفع</li>
+            <li class="badge">بلا تسجيل</li>
+            <li class="badge">يعمل دون اتصال</li>
+            <li class="badge">بلا علامة مائية</li>
+          </ul>
+        </div>
+      </div>
 
       <!-- Internal links. Three families, each a different search intent. -->
       <section class="mt-14" aria-labelledby="links-tools">
@@ -688,7 +759,7 @@
       </div>
     </footer>
 
-    <script type="application/json" id="i18n-dict">{"app.name":"Cutout","app.tagline":"أزل الخلفيات داخل متصفحك","a11y.skip":"تخطَّ إلى الأداة","a11y.langPicker":"اللغة","a11y.theme":"تغيير سمة الألوان","a11y.editor":"أداة إزالة الخلفية","a11y.canvas":"معاينة الصورة بعد إزالة الخلفية","a11y.breadcrumb":"مسار التنقل","common.saved":"الإعدادات محفوظة على هذا الجهاز","common.notSaved":"متصفحك يحجب التخزين المحلي، لذا ستُفقد الإعدادات عند إغلاق التبويب.","common.reset":"مسح الإعدادات المحفوظة","common.faq":"أسئلة شائعة","compare.showOriginal":"إظهار الأصل","compare.showEdited":"إظهار النتيجة","compare.hint":"بدّل بين الأصل والنتيجة. الاختصار: C","ai.consentTitle":"تفعيل وضع الذكاء الاصطناعي؟","ai.consentBody":"سيؤدي هذا إلى تنزيل نموذج {model} مرة واحدة — {size}. بعد ذلك يُخزَّن على هذا الجهاز ويعمل دون اتصال.","ai.modelHeading":"أي نموذج","ai.modelPortrait":"أشخاص","ai.modelGeneral":"أشياء","ai.hint.portrait":"MODNet، مُدرَّب على الأشخاص. يعطي حافة ناعمة، فيبقى الشعر والنظارات. يبحث عن شخص، لذا سيعطي قصاصة فارغة في صورة بلا أشخاص.","ai.hint.general":"U²-Net، يجد ما يبرز في الصورة. الخيار الصحيح للمنتجات والحيوانات الأليفة والطعام وكل ما ليس شخصًا.","ai.consentPrivacy":"النموذج هو ما يأتي إلى متصفحك؛ أما صورتك فلا تغادره. ولا شيء يُرفع في الحالتين.","ai.accept":"نزّل وفعّل","ai.cancel":"ليس الآن","ai.downloading":"جارٍ تنزيل النموذج… {percent}% من {size}","ai.ready":"النموذج جاهز ومحفوظ على هذا الجهاز. ولن يُنزَّل مرة أخرى.","ai.running":"جارٍ تحديد الموضوع…","ai.failed":"تعذّر تحميل النموذج. تحقّق من الاتصال ثم أعد المحاولة.","ai.note":"يجد وضع الذكاء الاصطناعي الهدف بدل مطابقة الألوان، فيتعامل مع الخلفيات المزدحمة. على خلفية سادة تبقى أوضاع الألوان أدق حافة.","out.heading":"الإخراج","out.background":"الخلفية","out.custom":"لون مخصص","out.transparent":"شفاف","out.trim":"القص حتى الموضوع","out.format":"نوع الملف","out.png":"PNG — شفاف وبلا فقد في الجودة","out.webp":"WebP — شفاف وأصغر حجمًا","out.download":"تنزيل الصورة","out.reset":"إعادة تعيين الإعدادات","out.newImage":"صورة جديدة","out.working":"جارٍ التجهيز بالحجم الكامل…","out.saved":"حُفظت {dimensions} · {size}","pick.none":"لم يُلتقط أي لون","info.image":"{name} · {dimensions}","warn.nothing-removed":"لم يُزَل شيء. ارفع التسامح، أو التقط لون الخلفية بنفسك.","warn.everything-removed":"أُزيل كل شيء تقريبًا. اخفض التسامح — لون الموضوع أقرب مما ينبغي إلى لون الخلفية.","warn.busy-background":"الخلفية ليست لونًا واحدًا مسطحًا، فالقص التلقائي سيأتي خشنًا. التقاط لون أو استخدام الفرشاة سيعطي نتيجة أفضل.","warn.mixed-background":"أُزيل أحد ألوان الخلفية، لكن جزءًا منها بلون مختلف. التقط ذلك اللون بالقطّارة، أو امسح الباقي بالفرشاة.","warn.empty":"هذه الصورة لا تحوي بكسلات يمكن العمل عليها.","err.tooLarge":"حجم هذا الملف يتجاوز 50 ميغابايت. جرّب نسخة أصغر من الصورة نفسها.","err.badType":"لا يمكن فتح هذا النوع من الملفات. استخدم PNG أو JPG أو WebP أو GIF أو BMP أو AVIF أو ICO.","err.tooManyPixels":"هذه الصورة أكبر من أن تُعالَج في تبويب متصفح. صغّرها ثم أعد المحاولة.","err.decode":"تعذّرت قراءة هذه الصورة. قد تكون تالفة، أو محفوظة بصيغة لا يدعمها هذا المتصفح.","err.unknown":"حدث خطأ ما أثناء قراءة هذه الصورة.","err.exportFailed":"تعذّر حفظ الصورة. جرّب PNG بدل WebP.","foot.privacy":"كل بكسل يُعالَج داخل متصفحك. بلا حساب، وبلا رفع، وبلا علامة مائية.","foot.tools":"الأدوات","foot.languages":"اللغات","foot.disclaimer":"تتوقف النتيجة على مدى تمايز موضوعك عن خلفيته. هذه الأداة تطابق الألوان؛ وهي لا تتعرّف على الأشياء.","foot.copyright":"© {year} {name}","foot.legalHeading":"معلومات الموقع"}</script>
+    <script type="application/json" id="i18n-dict">{"app.name":"Cutout","app.tagline":"أزل الخلفيات داخل متصفحك","a11y.skip":"تخطَّ إلى الأداة","a11y.langPicker":"اللغة","a11y.theme":"تغيير سمة الألوان","a11y.editor":"أداة إزالة الخلفية","a11y.canvas":"معاينة الصورة بعد إزالة الخلفية","a11y.breadcrumb":"مسار التنقل","common.saved":"الإعدادات محفوظة على هذا الجهاز","common.notSaved":"متصفحك يحجب التخزين المحلي، لذا ستُفقد الإعدادات عند إغلاق التبويب.","common.reset":"مسح الإعدادات المحفوظة","common.working":"جارٍ إزالة الخلفية…","common.faq":"أسئلة شائعة","compare.showOriginal":"إظهار الأصل","compare.showEdited":"إظهار النتيجة","compare.hint":"بدّل بين الأصل والنتيجة. الاختصار: C","mode.heading":"كيف تُحدَّد الخلفية","mode.auto":"تلقائي","mode.color":"حسب اللون","mode.chroma":"شاشة خضراء","mode.ai":"الذكاء الاصطناعي","ai.consentTitle":"تفعيل وضع الذكاء الاصطناعي؟","ai.consentBody":"سيؤدي هذا إلى تنزيل نموذج {model} مرة واحدة — {size}. بعد ذلك يُخزَّن على هذا الجهاز ويعمل دون اتصال.","ai.modelHeading":"أي نموذج","ai.modelPortrait":"أشخاص","ai.modelGeneral":"أشياء","ai.modelQuality":"أعلى جودة","ai.hint.portrait":"MODNet، مُدرَّب على الأشخاص. يعطي حافة ناعمة، فيبقى الشعر والنظارات. يبحث عن شخص، لذا سيعطي قصاصة فارغة في صورة بلا أشخاص.","ai.hint.general":"U²-Net، يجد ما يبرز في الصورة. الخيار الصحيح للمنتجات والحيوانات الأليفة والطعام وكل ما ليس شخصًا.","ai.hint.quality":"BiRefNet بدقة 1024×1024 — تفاصيل أكثر بنحو عشرة أضعاف من النماذج السريعة. يتعامل مع الشعر والفراء والحواف الرفيعة التي تمحوها النماذج الأخرى. يتطلب متصفحًا حديثًا يدعم GPU وتنزيلًا لمرة واحدة بحجم {size}.","ai.gpuRequired":"تتطلب أعلى جودة تقنية WebGPU غير المتوفرة في هذا المتصفح. النماذج السريعة ما زالت تعمل.","ai.consentPrivacy":"النموذج هو ما يأتي إلى متصفحك؛ أما صورتك فلا تغادره. ولا شيء يُرفع في الحالتين.","ai.accept":"نزّل وفعّل","ai.cancel":"ليس الآن","ai.downloading":"جارٍ تنزيل النموذج… {percent}% من {size}","ai.ready":"النموذج جاهز ومحفوظ على هذا الجهاز. ولن يُنزَّل مرة أخرى.","ai.running":"جارٍ تحديد الموضوع…","ai.failed":"تعذّر تحميل النموذج. تحقّق من الاتصال ثم أعد المحاولة.","ai.gpuCannotRun":"لا يستطيع هذا المعالج الرسومي تشغيل نموذج أعلى جودة، لذا تم استخدام النموذج السريع. صورتك لم تتغير.","ai.note":"يجد وضع الذكاء الاصطناعي الهدف بدل مطابقة الألوان، فيتعامل مع الخلفيات المزدحمة. على خلفية سادة تبقى أوضاع الألوان أدق حافة.","mode.hint.auto":"يقرأ اللون حول الحواف ويزيله. الأنسب لخلفية سادة: صور المنتجات، والصفحات الممسوحة ضوئيًا، وصور الاستوديو.","mode.hint.color":"تلتقط لونًا واحدًا فيذهب. الأنسب للأعمال المسطحة: الشعارات والتواقيع ولقطات الشاشة. أوقف الاتصال لتنظيف الفجوات داخل الحروف.","mode.hint.chroma":"يطابق درجة اللون، فتذهب الشاشة المضاءة وظلّها معًا. الأنسب لمقاطع وصور الشاشة الخضراء أو الزرقاء.","mode.hint.ai":"يجد الهدف بدل مطابقة الألوان. الأفضل لأي شيء مُصوَّر في غرفة حقيقية حيث لا تنفع مطابقة الألوان. اختر النموذج بحسب الهدف.","adjust.heading":"ضبط القص","adjust.tolerance":"التسامح","adjust.toleranceHint":"كم يمكن أن يختلف البكسل ويظل محسوبًا خلفية. ارفعه إن بقيت نقاط متناثرة، واخفضه إن بدأ الموضوع نفسه يُؤكل.","adjust.softness":"نعومة الحافة","adjust.edgeShift":"إزاحة الحافة","adjust.edgeShiftHint":"السالب يقلّص الموضوع ليقطع الهالة. والموجب يعيده.","adjust.feather":"التنعيم","adjust.fineDetail":"الشعر والتفاصيل الدقيقة","adjust.fineDetailHint":"يوسّع البحث عن الحواف لاستعادة الخصلات والفراء بدلًا من قصّها. على خلفية مزدحمة قد يلتقط نسيج الخلفية — أوقفه إذا بدت الحافة مشوشة.","adjust.contiguous":"المنطقة المتصلة بالحواف فقط","adjust.contiguousHint":"أوقفه لتنظيف الخلفية الظاهرة من الفجوات — داخل حرف O، والفراغ داخل المقبض.","adjust.speckles":"إزالة النقاط المتناثرة","adjust.holes":"ملء الثقوب داخل الموضوع","adjust.decontaminate":"إزالة الحافة الملوّنة","adjust.decontaminateHint":"يفصل لون الخلفية القديمة عن بكسلات الحافة نصف الشفافة، وهو ما يمنع الهالة البيضاء أو الحافة الخضراء.","adjust.despill":"تحييد مسحة اللون","adjust.despillNone":"بلا","adjust.despillGreen":"مسحة خضراء","adjust.despillBlue":"مسحة زرقاء","adjust.despillRed":"مسحة حمراء","out.heading":"الإخراج","out.background":"الخلفية","out.custom":"لون مخصص","out.transparent":"شفاف","out.trim":"القص حتى الموضوع","out.format":"نوع الملف","out.png":"PNG — شفاف وبلا فقد في الجودة","out.webp":"WebP — شفاف وأصغر حجمًا","out.download":"تنزيل الصورة","out.reset":"إعادة تعيين الإعدادات","out.newImage":"صورة جديدة","out.working":"جارٍ التجهيز بالحجم الكامل…","out.saved":"حُفظت {dimensions} · {size}","pick.none":"لم يُلتقط أي لون","info.image":"{name} · {dimensions}","warn.nothing-removed":"لم يُزَل شيء. ارفع التسامح، أو التقط لون الخلفية بنفسك.","warn.everything-removed":"أُزيل كل شيء تقريبًا. اخفض التسامح — لون الموضوع أقرب مما ينبغي إلى لون الخلفية.","warn.busy-background":"الخلفية ليست لونًا واحدًا مسطحًا، فالقص التلقائي سيأتي خشنًا. التقاط لون أو استخدام الفرشاة سيعطي نتيجة أفضل.","warn.mixed-background":"أُزيل أحد ألوان الخلفية، لكن جزءًا منها بلون مختلف. التقط ذلك اللون بالقطّارة، أو امسح الباقي بالفرشاة.","warn.empty":"هذه الصورة لا تحوي بكسلات يمكن العمل عليها.","err.tooLarge":"حجم هذا الملف يتجاوز 50 ميغابايت. جرّب نسخة أصغر من الصورة نفسها.","err.badType":"لا يمكن فتح هذا النوع من الملفات. استخدم PNG أو JPG أو WebP أو GIF أو BMP أو AVIF أو ICO.","err.tooManyPixels":"هذه الصورة أكبر من أن تُعالَج في تبويب متصفح. صغّرها ثم أعد المحاولة.","err.decode":"تعذّرت قراءة هذه الصورة. قد تكون تالفة، أو محفوظة بصيغة لا يدعمها هذا المتصفح.","err.unknown":"حدث خطأ ما أثناء قراءة هذه الصورة.","err.exportFailed":"تعذّر حفظ الصورة. جرّب PNG بدل WebP.","foot.privacy":"كل بكسل يُعالَج داخل متصفحك. بلا حساب، وبلا رفع، وبلا علامة مائية.","foot.tools":"الأدوات","foot.languages":"اللغات","foot.disclaimer":"تتوقف النتيجة على مدى تمايز موضوعك عن خلفيته. هذه الأداة تطابق الألوان؛ وهي لا تتعرّف على الأشياء.","foot.copyright":"© {year} {name}","foot.legalHeading":"معلومات الموقع"}</script>
     <script type="module" src="../assets/js/app.js"></script>
   </body>
 </html>

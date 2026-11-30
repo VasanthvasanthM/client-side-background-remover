@@ -135,6 +135,14 @@ export const APP_RUNTIME_PREFIXES = [
   // runtime. They live under their own prefix rather than 'tool.', which
   // also holds every landing page's prose.
   'compare.',
+  // The mode hint is rewritten whenever the mode changes, so every
+  // `mode.hint.*` is read by key. Omitting this is why the panel showed the
+  // literal text "mode.hint.ai" -- a missing prefix renders as the key, which
+  // reads like an untranslated string rather than a bug.
+  'mode.',
+  // The fine-detail control's label and explanation sit in a block the app
+  // shows and hides by mode, and the adjust panel is re-rendered by key.
+  'adjust.',
 ];
 
 // Deliberately absent: 'tool.', 'color.', 'format.', 'use.', 'faq.' and
