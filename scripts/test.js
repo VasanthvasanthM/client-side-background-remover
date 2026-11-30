@@ -13,8 +13,17 @@
  */
 
 import { readPreset } from '../assets/js/preset.js';
-import { AI_MODELS, DEFAULT_MODEL, isModelId, modelInfo } from '../assets/js/ai-models.js';
+import {
+  ACTIVATION,
+  AI_MODELS,
+  DEFAULT_MODEL,
+  FILE_CAP,
+  isModelId,
+  modelFiles,
+  modelInfo,
+} from '../assets/js/ai-models.js';
 import { inputSizeFor, letterbox } from '../assets/js/ai.js';
+import { matte, bandWeights } from '../assets/js/matting.js';
 import { USE_CASES } from './landing-pages.js';
 
 import {
@@ -935,7 +944,20 @@ describe('model registry');
   // not. check.js asserts these against disk; this asserts they are sane.
   for (const model of Object.values(AI_MODELS)) {
     assert(Number.isInteger(model.size) && model.size > 0, `"${model.id}" declares a real size`);
-    assert(model.size < 25 * 1024 * 1024, `"${model.id}" fits under the 25 MiB Pages file cap`);
+    // The cap applies per *file*, not per model. A model larger than the cap
+    // has to ship as chunks, and the registry has to say so -- otherwise the
+    // deploy is rejected by Cloudflare rather than by this check.
+    const files = modelFiles(model);
+    if (model.size >= FILE_CAP) {
+      assert(files.length > 1, `"${model.id}" is over the file cap and so must be chunked`);
+      const perFile = model.size / files.length;
+      assert(
+        perFile < FILE_CAP,
+        `"${model.id}" averages ${(perFile / 1048576).toFixed(1)} MiB per chunk, under the cap`,
+      );
+    } else {
+      equal(files.length, 1, `"${model.id}" fits in one file and ships as one`);
+    }
     equal(model.mean.length, 3, `"${model.id}" normalises three channels`);
     equal(model.std.length, 3, `"${model.id}" has a deviation per channel`);
     assert(
@@ -944,16 +966,290 @@ describe('model registry');
     );
   }
 
+  // Every model has to say how its output becomes alpha. The old boolean
+  // could only express "stretch or do not", which silently lumped together
+  // "already sigmoid" and "emits logits" -- and reading logits as alpha is
+  // not a near miss, it is a mask that is wrong everywhere.
+  for (const model of Object.values(AI_MODELS)) {
+    assert(
+      Object.values(ACTIVATION).includes(model.activation),
+      `"${model.id}" names a known activation (got ${JSON.stringify(model.activation)})`,
+    );
+  }
+
   // MODNet ends in a sigmoid, so its output already is the alpha. Stretching
   // it to its own min/max would manufacture a confident mask out of noise on
   // any photo containing no person.
-  equal(AI_MODELS.portrait.normalizeOutput, false, 'the sigmoid output is read as-is');
-  equal(AI_MODELS.general.normalizeOutput, true, 'the uncalibrated output is normalised');
+  equal(AI_MODELS.portrait.activation, ACTIVATION.NONE, 'the sigmoid output is read as-is');
+  equal(AI_MODELS.general.activation, ACTIVATION.MINMAX, 'the uncalibrated output is stretched');
+  // Measured by running the graph: it ends in a Conv and emits logits.
+  equal(AI_MODELS.quality.activation, ACTIVATION.SIGMOID, 'the logit output gets a sigmoid');
+
+  // The big model is useless on a CPU, and offering it there would mean a
+  // 114.5 MB download followed by a wait measured in minutes.
+  equal(AI_MODELS.quality.requiresGpu, true, 'the quality model declares that it needs a GPU');
 
   equal(isModelId('portrait'), true, 'a real model id is recognised');
-  equal(isModelId('birefnet'), false, 'a model that is not shipped is not');
+  equal(isModelId('sam2'), false, 'a model that is not shipped is not');
   equal(isModelId(undefined), false, 'and neither is nothing at all');
   equal(modelInfo('nonsense').id, DEFAULT_MODEL, 'an unknown id degrades to the default');
+}
+
+
+// ---------------------------------------------------------------------------
+// Guided-filter matting
+//
+// The stage exists to turn a coarse mask into a real alpha channel, so the
+// assertions are about alpha that the coarse mask could not have produced:
+// a soft ramp where the pixels contain one, and an edge that moves to where
+// the image says it is rather than where the mask guessed.
+//
+// Scenes are built as true composites -- alpha*fg + (1-alpha)*bg -- so the
+// ground-truth alpha is known exactly and really is recoverable from colour.
+// ---------------------------------------------------------------------------
+
+/** A vertical alpha ramp of `ramp` px centred on `edge`, truly composited. */
+function rampScene(width, height, edge, ramp, coarseEdge) {
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  const coarse = new Uint8ClampedArray(width * height);
+  const truth = new Float64Array(width * height);
+  const fg = [230, 60, 50];
+  const bg = [25, 35, 190];
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = y * width + x;
+      const a = Math.min(1, Math.max(0, 0.5 - (x - edge) / ramp));
+      truth[i] = a;
+      for (let c = 0; c < 3; c += 1) {
+        rgba[i * 4 + c] = Math.round(a * fg[c] + (1 - a) * bg[c]);
+      }
+      rgba[i * 4 + 3] = 255;
+      coarse[i] = x < coarseEdge ? 255 : 0;
+    }
+  }
+  return { rgba, coarse, truth };
+}
+
+function rmseAgainst(alpha, truth) {
+  let total = 0;
+  for (let i = 0; i < truth.length; i += 1) {
+    const d = alpha[i] / 255 - truth[i];
+    total += d * d;
+  }
+  return Math.sqrt(total / truth.length);
+}
+
+describe('matting - soft alpha');
+{
+  const W = 240;
+  const H = 60;
+  const { rgba, coarse, truth } = rampScene(W, H, 120, 6, 116);
+
+  const refined = matte(rgba, coarse, W, H, { target: 4096 });
+
+  const before = rmseAgainst(coarse, truth);
+  const after = rmseAgainst(refined, truth);
+  assert(after < before, `refining beats the raw mask (${after.toFixed(3)} vs ${before.toFixed(3)})`);
+
+  // The decisive property: the raw mask is binary, so any value strictly
+  // between the extremes is information it did not contain.
+  const row = 30 * W;
+  let midtones = 0;
+  for (let x = 100; x < 140; x += 1) {
+    const v = refined[row + x];
+    if (v > 20 && v < 235) midtones += 1;
+  }
+  assert(midtones >= 4, `a real gradient appears across the ramp (${midtones} mid-tone px)`);
+
+  // And it must run the right way round.
+  assert(
+    refined[row + 110] > refined[row + 120] && refined[row + 120] > refined[row + 130],
+    'the gradient descends from subject to background',
+  );
+
+  assert(refined[row + 10] > 235, `interior stays opaque (${refined[row + 10]})`);
+  assert(refined[row + 230] < 20, `far background stays clear (${refined[row + 230]})`);
+}
+
+describe('matting - edge localisation');
+{
+  const W = 240;
+  const H = 60;
+  // The mask is 8px inside the true edge; a wide window should pull it back.
+  const { rgba, coarse } = rampScene(W, H, 120, 6, 112);
+
+  const crossing = (alpha) => {
+    for (let x = 1; x < W; x += 1) {
+      if (alpha[30 * W + x - 1] >= 128 && alpha[30 * W + x] < 128) return x;
+    }
+    return -1;
+  };
+
+  equal(crossing(coarse), 112, 'the raw mask crosses where it was told to');
+
+  const wide = matte(rgba, coarse, W, H, { radius: 32, target: 4096 });
+  const moved = crossing(wide);
+  assert(
+    Math.abs(moved - 120) <= 3,
+    `a wide window recovers the true edge (crossing ${moved}, truth 120, mask said 112)`,
+  );
+
+  // Regularisation below ~1e-5 is too weak to move the edge at all. This is
+  // worth pinning: it is not a quality difference, it is the filter silently
+  // doing nothing, and it cost real time to find.
+  const starved = matte(rgba, coarse, W, H, { radius: 32, eps: 1e-6, target: 4096 });
+  equal(crossing(starved), 112, 'eps below the useful range leaves the edge untouched');
+}
+
+describe('matting - detail mode');
+{
+  // Thin strands outside the coarse boundary: the case the band restriction
+  // blocks and `detail` exists to unblock.
+  const W = 200;
+  const H = 80;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const coarse = new Uint8ClampedArray(W * H);
+  const truth = new Float64Array(W * H);
+  const fg = [40, 30, 25];
+  const bg = [235, 240, 245];
+
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const i = y * W + x;
+      let a = x < 60 ? 1 : 0;
+      if (x >= 60 && x < 150) {
+        for (const [phase, freq] of [
+          [0, 0.09],
+          [2.1, 0.07],
+          [4.2, 0.11],
+        ]) {
+          const cy = H / 2 + Math.sin(x * freq + phase) * 22;
+          const d = Math.abs(y - cy);
+          const fade = Math.max(0, 1 - (x - 60) / 110);
+          if (d < 1.4) a = Math.max(a, (1 - d / 1.4) * fade);
+        }
+      }
+      truth[i] = a;
+      for (let c = 0; c < 3; c += 1) rgba[i * 4 + c] = Math.round(a * fg[c] + (1 - a) * bg[c]);
+      rgba[i * 4 + 3] = 255;
+      coarse[i] = x < 60 ? 255 : 0;
+    }
+  }
+
+  let strandTotal = 0;
+  for (let i = 0; i < truth.length; i += 1) {
+    if (truth[i] > 0.05 && i % W >= 60) strandTotal += truth[i];
+  }
+  const recovered = (alpha) => {
+    let got = 0;
+    for (let i = 0; i < truth.length; i += 1) {
+      if (truth[i] > 0.05 && i % W >= 60) got += Math.min(truth[i], alpha[i] / 255);
+    }
+    return got / strandTotal;
+  };
+
+  equal(recovered(coarse), 0, 'the raw mask recovers none of the strands');
+
+  const detail = matte(rgba, coarse, W, H, { detail: true, target: 4096 });
+  const fraction = recovered(detail);
+  assert(fraction > 0.5, `detail mode recovers most strand alpha (${(fraction * 100).toFixed(0)}%)`);
+
+  // Default settings must stay conservative here rather than quietly
+  // behaving like detail mode.
+  const safe = matte(rgba, coarse, W, H, { target: 4096 });
+  assert(recovered(safe) < fraction, 'the default is more conservative than detail mode');
+}
+
+describe('matting - does no harm');
+{
+  // A busy background is where a wide window invents alpha. The default must
+  // not make a textured scene worse than leaving the mask alone.
+  const W = 300;
+  const H = 220;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const coarse = new Uint8ClampedArray(W * H);
+  const truth = new Float64Array(W * H);
+
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const i = y * W + x;
+      const inside = (x - W / 2) ** 2 / 56 ** 2 + (y - H / 2) ** 2 / 70 ** 2 < 1;
+      truth[i] = inside ? 1 : 0;
+      const s = Math.sin(x * 0.3) * Math.cos(y * 0.21);
+      const blob = Math.sin(x * 0.05 + y * 0.07) > 0.3;
+      rgba[i * 4] = inside ? 180 : blob ? 175 : 40 + s * 60;
+      rgba[i * 4 + 1] = inside ? 140 : blob ? 135 : 90 + s * 50;
+      rgba[i * 4 + 2] = inside ? 120 : blob ? 125 : 60 + s * 40;
+      rgba[i * 4 + 3] = 255;
+      coarse[i] = (x - W / 2) ** 2 / 53 ** 2 + (y - H / 2) ** 2 / 67 ** 2 < 1 ? 255 : 0;
+    }
+  }
+
+  const before = rmseAgainst(coarse, truth);
+  const refined = matte(rgba, coarse, W, H);
+  const after = rmseAgainst(refined, truth);
+  assert(
+    after <= before,
+    `default settings do not degrade a busy scene (${after.toFixed(3)} vs ${before.toFixed(3)})`,
+  );
+
+  // Invented background alpha is the specific failure mode.
+  let halo = 0;
+  let outside = 0;
+  for (let i = 0; i < truth.length; i += 1) {
+    if (truth[i] < 0.02) {
+      halo += refined[i] / 255;
+      outside += 1;
+    }
+  }
+  const haloPercent = (halo / outside) * 100;
+  assert(haloPercent < 2, `little alpha is invented in the background (${haloPercent.toFixed(2)}%)`);
+}
+
+describe('matting - degenerate input');
+{
+  equal(
+    matte(new Uint8ClampedArray(0), new Uint8ClampedArray(0), 0, 0).length,
+    0,
+    'an empty image returns empty',
+  );
+
+  const W = 24;
+  const H = 24;
+  const flat = new Uint8ClampedArray(W * H * 4).fill(128);
+  for (let i = 3; i < flat.length; i += 4) flat[i] = 255;
+
+  const opaque = matte(flat, new Uint8ClampedArray(W * H).fill(255), W, H);
+  assert(
+    opaque.every((v) => Number.isFinite(v)),
+    'a flat image produces no NaN despite a singular covariance',
+  );
+  assert(
+    opaque[W * 12 + 12] > 235,
+    `a fully opaque mask on a flat image stays opaque (${opaque[W * 12 + 12]})`,
+  );
+
+  const clear = matte(flat, new Uint8ClampedArray(W * H), W, H);
+  assert(
+    clear[W * 12 + 12] < 20,
+    `a fully clear mask on a flat image stays clear (${clear[W * 12 + 12]})`,
+  );
+}
+
+describe('matting - band weights');
+{
+  const W = 50;
+  const H = 10;
+  const mask = new Uint8ClampedArray(W * H);
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) mask[y * W + x] = x < 25 ? 255 : 0;
+  }
+  const w = bandWeights(mask, W, H, 5);
+  const row = 5 * W;
+  assert(w[row + 24] > 200, `the band peaks on the boundary (${w[row + 24]})`);
+  equal(w[row + 35], 0, 'and reaches zero well outside it');
+  assert(w[row + 26] > w[row + 28] && w[row + 28] > w[row + 30], 'falling monotonically outward');
 }
 
 // ---------------------------------------------------------------------------

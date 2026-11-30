@@ -11,6 +11,7 @@
  */
 
 import { parseHex, toLabBuffer } from './color.js';
+import { matte } from './matting.js';
 import {
   KEEP,
   floodFill,
@@ -50,6 +51,27 @@ export const DEFAULT_SETTINGS = Object.freeze({
   removeSpeckles: true,
   fillHoles: false,
   decontaminate: true,
+  /**
+   * Refine an AI mask against the original pixels before compositing.
+   *
+   * This is the stage that turns a segmentation into a matte. A network
+   * returns a coarse opinion about which object matters; it cannot say what
+   * fraction of a given full-resolution pixel is subject, and at a hair
+   * boundary that fraction is the whole answer. On by default because the
+   * measured cost on an easy image is nil and the gain on a hard one is the
+   * difference between usable and not.
+   */
+  matting: true,
+  /**
+   * Widen the matting window and lift its band restriction, for hair, fur
+   * and smoke.
+   *
+   * Off by default and deliberately so: on a plain background it recovers
+   * ~89% of strand alpha against ~19% banded, but on a textured background
+   * the same settings invent alpha that is not there. It is a per-image
+   * judgement, so it is a control rather than a default.
+   */
+  fineDetail: false,
   despillChannel: '', // '', 'r', 'g', 'b'
   pickedColor: '', // hex; '' means detect from the border
   background: 'transparent', // 'transparent' or a hex colour
@@ -290,7 +312,16 @@ export function refineExternalMask(rgba, mask, width, height, input = {}) {
     return { mask, keyColor: [255, 255, 255], confidence: 0, coverage: 0, warning: 'empty' };
   }
 
-  const refined = refine(mask, width, height, settings);
+  // Matting first, morphology second. The order matters: erode/dilate/feather
+  // work on the mask alone, so running them first would bake a wrong edge in
+  // and then ask the guided filter to refine a shape that no longer matches
+  // the pixels. Letting the image move the edge first, and only then applying
+  // the user's deliberate adjustments, keeps both doing what they say.
+  const matted = settings.matting
+    ? matte(rgba, mask, width, height, { detail: settings.fineDetail })
+    : mask;
+
+  const refined = refine(matted, width, height, settings);
   const kept = coverage(refined);
 
   return {

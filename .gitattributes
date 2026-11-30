@@ -27,3 +27,15 @@
 *.wav   binary
 *.zip   binary
 *.tgz   binary
+
+# Model weights, and the numbered chunks a large one is split into.
+#
+# Left to the heuristic these are a real hazard. A whole .onnx opens with
+# protobuf bytes and is usually guessed right; a chunk is a slice from the
+# middle of that stream, so its first kilobytes are whatever the weights
+# happened to contain and the guess is a coin toss. A chunk rewritten as
+# text downloads intact, rejoins to the wrong length, and fails as a parse
+# error in a visitor's browser -- after the download.
+*.onnx      binary
+*.onnx.*    binary
+*.onnx_data binary

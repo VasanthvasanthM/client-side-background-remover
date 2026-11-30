@@ -53,6 +53,8 @@ function maskKey(settings, strokeRevision) {
   return JSON.stringify([
     settings.mode,
     settings.aiModel,
+    settings.matting,
+    settings.fineDetail,
     settings.tolerance,
     settings.softness,
     settings.contiguous,
@@ -97,7 +99,19 @@ self.onmessage = async (event) => {
   } catch (error) {
     // A worker that dies silently looks to the user like a tool that does
     // nothing. Report, and let the page fall back or show a message.
-    self.postMessage({ type: 'error', token, message: error?.message ?? String(error) });
+    //
+    // `code` travels with the message because the page needs to distinguish
+    // "this GPU cannot run this model" -- which should switch models and say
+    // so -- from a generic failure worth retrying. The raw text stays in
+    // `message` for the console, and the page decides what a human sees.
+    self.postMessage({
+      type: 'error',
+      token,
+      code: error?.code ?? '',
+      message: error?.message ?? String(error),
+      detail: error?.detail ?? '',
+      gpu: error?.gpu ?? '',
+    });
   }
 };
 
