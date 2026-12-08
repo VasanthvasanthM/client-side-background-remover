@@ -11,7 +11,15 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import { LOCALES, DEFAULT_LOCALE, BUILD_YEAR, absoluteUrl, USING_PLACEHOLDER_URL, SITE_URL } from './site.config.js';
+import {
+  LOCALES,
+  DEFAULT_LOCALE,
+  BUILD_YEAR,
+  BUILD_ISO,
+  absoluteUrl,
+  USING_PLACEHOLDER_URL,
+  SITE_URL,
+} from './site.config.js';
 import {
   allLandingPages,
   alternatesFor,
@@ -40,6 +48,7 @@ import {
   langOptions,
   footerLangs,
   ga4Snippet,
+  preconnectTags,
   adsenseSnippet,
   adSlot,
   assetPrefix,
@@ -165,7 +174,9 @@ async function main() {
         name: content.h1,
         description: content.description,
         faqs: content.faqs,
+        dateModified: BUILD_ISO,
       }),
+      '{{PRECONNECT}}': preconnectTags(),
       '{{GA4}}': ga4Snippet(prefix),
       '{{ADS_HEAD}}': adsenseSnippet(prefix),
       '{{AD_MID}}': adSlot('mid'),

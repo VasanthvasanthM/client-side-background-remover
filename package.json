@@ -18,10 +18,11 @@
     "serve": "node scripts/serve.js",
     "dev": "npm run build && npm run serve",
     "fetch:model": "node scripts/fetch-model.js",
-    "check": "node scripts/check.js && node scripts/check-ads.js",
+    "check": "node scripts/check.js && node scripts/check-ads.js && node scripts/check-seo.js",
     "check:ads": "node scripts/check-ads.js",
     "test": "node scripts/test.js",
-    "clean": "node scripts/clean.js"
+    "clean": "node scripts/clean.js",
+    "check:seo": "node scripts/check-seo.js"
   },
   "devDependencies": {
     "tailwindcss": "^3.4.17"

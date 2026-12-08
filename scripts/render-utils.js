@@ -14,8 +14,24 @@ import {
   ADSENSE_SLOTS,
   OG_IMAGE_PATH,
   BUILD_YEAR,
+  BUILD_ISO,
   absoluteUrl,
 } from './site.config.js';
+
+import {
+  publisherNode,
+  webSiteNode,
+  imageNode,
+  webPageNode,
+  breadcrumbNode,
+  faqNode,
+  graph,
+  preconnectTags,
+  imageId,
+  pageId,
+  WEBSITE_ID,
+  ref,
+} from './seo.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -302,12 +318,62 @@ export function faqEntries(dict) {
   }));
 }
 
-export function appJsonLd({ locale, dict, canonical }) {
-  const faqs = faqEntries(dict);
+/**
+ * The modes the application advertises, as dictionary keys.
+ *
+ * Named here rather than written inline because this is the single property
+ * most likely to arrive stale from the previous project in the family. The
+ * keys are valid JavaScript whichever site they came from, a missing one
+ * becomes `null` rather than an error once `JSON.stringify` has seen it, and
+ * the build stays green while the page advertises somebody else's product.
+ * This site shipped `[null,null,null,null]` on every page in all seven
+ * locales for exactly that reason -- the keys were a date calculator's tabs.
+ *
+ * `featureList()` below therefore throws, and `scripts/check-seo.js` fails on
+ * a null anywhere in the graph, which is the half of the guard that keeps
+ * working when nobody is reading this comment.
+ */
+const FEATURE_KEYS = ['mode.auto', 'mode.color', 'mode.chroma', 'mode.ai'];
+
+function featureList(dict) {
+  const missing = FEATURE_KEYS.filter((key) => !dict[key]);
+  if (missing.length) {
+    throw new Error(`featureList: no dictionary entry for ${missing.join(', ')} — stale keys from another project?`);
+  }
+  return FEATURE_KEYS.map((key) => dict[key]);
+}
+
+/** The site-wide nodes every page repeats so its references resolve. */
+function siteNodes({ locale, dict, withContact = false }) {
+  return [
+    publisherNode({ logoUrl: `${SITE_URL}/${OG_IMAGE_PATH}`, withContact }),
+    webSiteNode({
+      name: dict['app.name'],
+      alternateName: dict['meta.title'],
+      description: dict['meta.description'],
+      inLanguage: locale.code,
+    }),
+  ];
+}
+
+/**
+ * The home page: one graph describing the application, the page it is on, the
+ * site and the publisher, cross-referenced by `@id`.
+ *
+ * Previously these were separate top-level blocks. Both forms are valid, but
+ * an array of blocks gives the parser no reason to think the WebApplication
+ * and the FAQ on the page have anything to do with each other, whereas a
+ * graph says so -- and an `@id` rooted at the origin is what lets all seven
+ * locales and several hundred pages accumulate against one entity instead of
+ * describing several hundred unrelated ones.
+ */
+export function appJsonLd({ locale, dict, canonical, dateModified }) {
+  const image = `${SITE_URL}/${OG_IMAGE_PATH}`;
+  const appId = `${canonical}#app`;
 
   const app = {
-    '@context': 'https://schema.org',
-    '@type': 'WebApplication',
+    '@type': ['WebApplication', 'SoftwareApplication'],
+    '@id': appId,
     name: dict['app.name'],
     alternateName: dict['meta.title'],
     url: canonical,
@@ -318,72 +384,88 @@ export function appJsonLd({ locale, dict, canonical }) {
     inLanguage: locale.code,
     isAccessibleForFree: true,
     isFamilyFriendly: true,
-    image: `${SITE_URL}/${OG_IMAGE_PATH}`,
+    image: ref(imageId(canonical)),
+    // A free tool still needs an Offer, and the price has to be the string
+    // '0' rather than the number: Google rejects a numeric zero here.
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    featureList: [dict['tab.age'], dict['tab.diff'], dict['tab.zones'], dict['tab.countdown']],
+    featureList: featureList(dict),
     permissions: 'none',
     storageRequirements: 'Local browser storage only',
+    publisher: ref(`${SITE_URL}/#publisher`),
+    isPartOf: ref(WEBSITE_ID),
+    ...(dateModified ? { dateModified } : {}),
   };
 
-  const blocks = [app];
-
-  if (faqs.length) {
-    blocks.push({
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      inLanguage: locale.code,
-      mainEntity: faqs.map((faq) => ({
-        '@type': 'Question',
-        name: faq.question,
-        acceptedAnswer: { '@type': 'Answer', text: faq.answer },
-      })),
-    });
-  }
-
-  return escapeJsonForScript(JSON.stringify(blocks));
+  return escapeJsonForScript(
+    JSON.stringify(
+      graph([
+        ...siteNodes({ locale, dict }),
+        imageNode({ canonical, url: image, caption: dict['meta.ogTitle'] || dict['meta.title'] }),
+        webPageNode({
+          canonical,
+          name: dict['meta.title'],
+          description: dict['meta.description'],
+          inLanguage: locale.code,
+          about: appId,
+          dateModified,
+        }),
+        app,
+        faqNode({ canonical, inLanguage: locale.code, faqs: faqEntries(dict) }),
+      ]),
+    ),
+  );
 }
 
-export function landingJsonLd({ locale, dict, canonical, name, description, faqs = [] }) {
-  const breadcrumb = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      {
-        '@type': 'ListItem',
-        position: 1,
-        name: dict['app.name'],
-        item: absoluteUrl(locale.dir),
-      },
-      { '@type': 'ListItem', position: 2, name, item: canonical },
+/** A landing page: the same graph, with a breadcrumb and no application node. */
+export function landingJsonLd({ locale, dict, canonical, name, description, faqs = [], dateModified }) {
+  const image = `${SITE_URL}/${OG_IMAGE_PATH}`;
+  const crumb = breadcrumbNode({
+    canonical,
+    items: [
+      { name: dict['app.name'], url: absoluteUrl(locale.dir) },
+      { name, url: canonical },
     ],
-  };
+  });
 
-  const page = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    name,
-    description,
-    url: canonical,
-    inLanguage: locale.code,
-    isPartOf: { '@type': 'WebSite', name: dict['app.name'], url: absoluteUrl(locale.dir) },
-  };
-
-  const blocks = [breadcrumb, page];
-
-  if (faqs.length) {
-    blocks.push({
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      inLanguage: locale.code,
-      mainEntity: faqs.map((faq) => ({
-        '@type': 'Question',
-        name: faq.question,
-        acceptedAnswer: { '@type': 'Answer', text: faq.answer },
-      })),
-    });
-  }
-
-  return escapeJsonForScript(JSON.stringify(blocks));
+  return escapeJsonForScript(
+    JSON.stringify(
+      graph([
+        ...siteNodes({ locale, dict }),
+        imageNode({ canonical, url: image, caption: name }),
+        crumb,
+        webPageNode({
+          canonical,
+          name,
+          description,
+          inLanguage: locale.code,
+          dateModified,
+          breadcrumbId: crumb['@id'],
+        }),
+        faqNode({ canonical, inLanguage: locale.code, faqs }),
+      ]),
+    ),
+  );
 }
 
-export { LOCALES, DEFAULT_LOCALE, SITE_URL, GA4_ID, OG_IMAGE_PATH, BUILD_YEAR, absoluteUrl };
+export {
+  LOCALES,
+  DEFAULT_LOCALE,
+  SITE_URL,
+  GA4_ID,
+  OG_IMAGE_PATH,
+  BUILD_YEAR,
+  BUILD_ISO,
+  absoluteUrl,
+  preconnectTags,
+  publisherNode,
+  webSiteNode,
+  imageNode,
+  webPageNode,
+  breadcrumbNode,
+  faqNode,
+  graph,
+  imageId,
+  pageId,
+  ref,
+  siteNodes,
+};
